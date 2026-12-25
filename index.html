@@ -1392,10 +1392,10 @@
                     if (parsed.kyote) state.kyote = { day1: parsed.kyote.day1 || '', day2: parsed.kyote.day2 || '' };
                     if (parsed.options) state.options = { ...state.options, ...parsed.options };
                 } else {
-                    // 初回起動時：サンプル志望校を入れつつ、共通テスト日程は必ず未登録（空）にする
+                    // 初回起動時：志望校・共通テスト日程ともに未登録（空）の状態から開始する
                     const autoY = getAutoTargetYear();
                     state.options.targetYear = autoY;
-                    state.schools = buildSampleSchools(autoY);
+                    state.schools = [];
                     state.kyote = { day1: '', day2: '' };
                     saveAll();
                 }
@@ -1403,7 +1403,7 @@
                 console.error('Load error:', e);
                 const autoY = getAutoTargetYear();
                 state.options.targetYear = autoY;
-                state.schools = buildSampleSchools(autoY);
+                state.schools = [];
                 state.kyote = { day1: '', day2: '' };
             }
         }
