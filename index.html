@@ -1,0 +1,3409 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="robots" content="noindex, nofollow, noarchive">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="受験計画表">
+    <title>受験計画表メーカー | スケジュール表＆志望校ランク表</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* CSS変数によるレスポンシブ＆ズーム幅の完全同期 */
+        :root {
+            --left-col-w: 210px;
+            --day-col-w: 32px;
+        }
+        @media (max-width: 767px) {
+            :root {
+                --left-col-w: 98px;
+            }
+        }
+
+        body {
+            font-feature-settings: "palt";
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* スクロールバー調整 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* 共通テーブルレイアウト（スケジュール表・ランク表の縦軸1px完全一致） */
+        .plan-table {
+            border-collapse: separate;
+            border-spacing: 0;
+            table-layout: fixed;
+            width: max-content;
+        }
+        .plan-table th,
+        .plan-table td {
+            border-right: 1px solid #cbd5e1;
+            border-bottom: 1px solid #cbd5e1;
+            box-sizing: border-box;
+        }
+        .plan-table tr:first-child th {
+            border-top: 1px solid #94a3b8;
+        }
+        .plan-table th:first-child,
+        .plan-table td:first-child {
+            border-left: 1px solid #94a3b8;
+        }
+
+        /* 左見出し列の固定（Sticky） */
+        .sticky-col {
+            position: sticky;
+            left: 0;
+            z-index: 20;
+            width: var(--left-col-w);
+            min-width: var(--left-col-w);
+            max-width: var(--left-col-w);
+            background-color: #ffffff;
+            border-right: 2px solid #94a3b8 !important;
+        }
+        .sticky-col-header {
+            position: sticky;
+            left: 0;
+            z-index: 30;
+            width: var(--left-col-w);
+            min-width: var(--left-col-w);
+            max-width: var(--left-col-w);
+            background-color: #f8fafc;
+            border-right: 2px solid #94a3b8 !important;
+        }
+
+        /* ガントチャートセルと接続線 */
+        .gantt-cell {
+            position: relative;
+            height: 42px;
+            padding: 0;
+            vertical-align: middle;
+            text-align: center;
+            overflow: visible;
+        }
+        @media (max-width: 767px) {
+            .gantt-cell {
+                height: 38px;
+            }
+        }
+        .gantt-line-exam {
+            position: absolute;
+            top: 50%;
+            height: 0;
+            border-top: 1.5px dashed #64748b;
+            transform: translateY(-50%);
+            z-index: 1;
+            pointer-events: none;
+        }
+        .gantt-line-app {
+            position: absolute;
+            top: 50%;
+            height: 1.5px;
+            background-color: #f97316;
+            transform: translateY(-50%);
+            z-index: 1;
+            pointer-events: none;
+        }
+        .gantt-arrow-head-app {
+            position: absolute;
+            top: 50%;
+            right: 50%;
+            margin-right: 6px;
+            transform: translateY(-50%);
+            width: 0;
+            height: 0;
+            border-top: 3.5px solid transparent;
+            border-bottom: 3.5px solid transparent;
+            border-left: 5px solid #f97316;
+            z-index: 3;
+            pointer-events: none;
+        }
+        .gantt-line-proc {
+            position: absolute;
+            top: 50%;
+            height: 2px;
+            background-color: #2563eb;
+            transform: translateY(-50%);
+            z-index: 2;
+            pointer-events: none;
+        }
+        .gantt-arrow-head {
+            position: absolute;
+            top: 50%;
+            right: 50%;
+            margin-right: 5px;
+            transform: translateY(-50%);
+            width: 0;
+            height: 0;
+            border-top: 3.5px solid transparent;
+            border-bottom: 3.5px solid transparent;
+            border-left: 5px solid #2563eb;
+            z-index: 3;
+            pointer-events: none;
+        }
+        .gantt-symbol {
+            position: relative;
+            z-index: 10;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        /* 狭（俯瞰）ズーム時の文字サイズ自動調整 */
+        .zoom-narrow .day-num-text {
+            font-size: 9px !important;
+            letter-spacing: -0.05em;
+        }
+        .zoom-narrow .day-dow-text {
+            font-size: 8px !important;
+        }
+        .zoom-narrow .gantt-symbol {
+            font-size: 11px !important;
+        }
+        .zoom-narrow .rank-badge {
+            font-size: 8px !important;
+            padding: 0 !important;
+            letter-spacing: -0.08em;
+        }
+        .zoom-narrow .gantt-arrow-head {
+            margin-right: 3px;
+            border-top-width: 2.5px;
+            border-bottom-width: 2.5px;
+            border-left-width: 4px;
+        }
+        .zoom-narrow .gantt-arrow-head-app {
+            margin-right: 4px;
+            border-top-width: 2.5px;
+            border-bottom-width: 2.5px;
+            border-left-width: 4px;
+        }
+
+        /* ランク表セル */
+        .rank-cell {
+            height: 26px;
+            padding: 0;
+            text-align: center;
+            vertical-align: middle;
+        }
+        @media (max-width: 767px) {
+            .rank-cell {
+                height: 24px;
+            }
+        }
+
+        /* 共通テスト日程の列ハイライト（薄めの黄緑〜緑） */
+        .kyote-col-bg {
+            background-color: #e6f7d9 !important;
+        }
+        .kyote-header-bg {
+            background-color: #d9f2c7 !important;
+            color: #166534 !important;
+        }
+
+        /* 2Dドラッグスクロール用（カーソルは常に通常の矢印） */
+        #scrollContainer {
+            cursor: default;
+        }
+        #scrollContainer.is-grabbing,
+        #scrollContainer.is-grabbing * {
+            cursor: default !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+        }
+
+        /* トーストアニメーション */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-toast {
+            animation: fadeSlideUp 0.2s ease-out forwards;
+        }
+
+        /* オプションランチャー（3x3アイコンメニュー） */
+        .option-tile-icon {
+            border-radius: 22px;
+            box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+        }
+        .option-tile:hover .option-tile-icon {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 8px 16px -3px rgba(15, 23, 42, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+        }
+        .option-tile:active .option-tile-icon {
+            transform: scale(0.95);
+        }
+
+        /* 印刷用スタイル（A4横向き最適化） */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 6mm;
+            }
+            :root {
+                --left-col-w: 195px !important;
+                --day-col-w: 28px !important;
+            }
+            body {
+                background-color: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: flex !important;
+            }
+            #scrollContainer {
+                overflow: visible !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            .sticky-col,
+            .sticky-col-header {
+                position: static !important;
+            }
+            #printableArea {
+                display: block !important;
+                border: none !important;
+                box-shadow: none !important;
+                zoom: 0.60;
+            }
+            #scheduleSection, #rankSection {
+                display: block !important;
+            }
+            #editListSection, #kyoteSection {
+                display: none !important;
+            }
+            .kyote-col-bg {
+                background-color: #d5ebc8 !important;
+            }
+            .kyote-header-bg {
+                background-color: #c4e2b3 !important;
+                color: #14532d !important;
+            }
+            /* 白黒印刷最適化モード ON 時 */
+            body.bw-print-mode .kyote-col-bg {
+                background-color: #e5e7eb !important;
+                background-image: repeating-linear-gradient(-45deg, transparent, transparent 3px, rgba(71, 85, 105, 0.22) 3px, rgba(71, 85, 105, 0.22) 4.5px) !important;
+            }
+            body.bw-print-mode .kyote-header-bg {
+                background-color: #d1d5db !important;
+                color: #111827 !important;
+            }
+            body.bw-print-mode .conflict-cell-mark {
+                background-color: #e5e7eb !important;
+                box-shadow: inset 0 0 0 2px #111827 !important;
+            }
+            body.bw-print-mode .conflict-badge-mark {
+                background-color: #111827 !important;
+                color: #ffffff !important;
+                border-color: #111827 !important;
+            }
+            body.bw-print-mode .gantt-line-proc {
+                background-color: #111827 !important;
+                height: 2.5px !important;
+            }
+            body.bw-print-mode .gantt-arrow-head {
+                border-left-color: #111827 !important;
+            }
+            body.bw-print-mode .gantt-line-exam {
+                border-top-color: #374151 !important;
+            }
+            body.bw-print-mode .gantt-line-app {
+                background-color: #4b5563 !important;
+            }
+            body.bw-print-mode .gantt-arrow-head-app {
+                border-left-color: #4b5563 !important;
+            }
+            .gantt-cell {
+                height: 34px;
+            }
+            .rank-cell {
+                height: 22px;
+            }
+            .section-break {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ① コンパクトヘッダー（スマホ1行48px / PC56px） -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs no-print">
+        <div class="max-w-[1600px] mx-auto px-2.5 sm:px-5 h-12 md:h-14 flex items-center justify-between gap-2">
+            <!-- 左：ロゴ＆タイトル -->
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"></path>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="text-sm md:text-base font-bold text-slate-900 leading-tight truncate">受験計画表</h1>
+                        <span id="headerYearBadge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0"></span>
+                    </div>
+                    <p class="text-[10px] text-slate-500 hidden md:block">スケジュール表 ＆ 志望校ランク表 連動メーカー</p>
+                </div>
+            </div>
+
+            <!-- 右：操作ボタン群（誤操作しやすいサンプル・全消去はオプション内に集約） -->
+            <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+                <!-- 期間切替（スマホでもコンパクトに表示） -->
+                <select id="periodSelect" onchange="changePeriod(this.value)" class="bg-slate-50 text-slate-800 text-[11px] md:text-xs font-semibold px-1.5 md:px-2.5 py-1.5 rounded-lg border border-slate-200 outline-none focus:border-indigo-500 cursor-pointer max-w-[106px] sm:max-w-none">
+                    <option value="all">全期間 (1/15〜3/20)</option>
+                    <option value="jan">1月 (1/15〜1/31)</option>
+                    <option value="feb">2月 (2/1〜2/28)</option>
+                    <option value="mar">3月 (3/1〜3/20)</option>
+                </select>
+
+                <!-- ＋追加ボタン -->
+                <button onclick="openFormModal()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white px-2.5 md:px-3.5 py-1.5 rounded-lg text-xs font-bold shadow-xs transition-all flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                    <span>追加</span>
+                </button>
+
+                <!-- PC用 画像保存(PNG) -->
+                <button onclick="openPngExportModal()" class="hidden md:flex bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold items-center gap-1.5 transition-colors shadow-xs">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span>画像保存</span>
+                </button>
+
+                <!-- オプション（歯車アイコン：印刷・出力・設定の入口） -->
+                <button onclick="openOptionsModal()" class="px-2 md:px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1 active:scale-95 transition-all" aria-label="オプション・印刷・出力">
+                    <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    <span class="hidden md:inline">オプション</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ② スリムツールバー（表示切替タブ ＋ ズーム倍率切替） -->
+    <div class="bg-slate-50 border-b border-slate-200 sticky top-12 md:top-14 z-30 no-print">
+        <div class="max-w-[1600px] mx-auto px-2 sm:px-5 py-1.5 flex items-center justify-between gap-2">
+            <!-- 左：表示切替5タブ -->
+            <div class="flex items-center bg-slate-200/80 p-0.5 rounded-lg text-[11px] sm:text-xs font-bold overflow-x-auto max-w-full">
+                <button onclick="setViewMode('linked')" id="tab-linked" class="px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap">連動</button>
+                <button onclick="setViewMode('schedule')" id="tab-schedule" class="px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap">日程</button>
+                <button onclick="setViewMode('rank')" id="tab-rank" class="px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap">ランク</button>
+                <button onclick="setViewMode('list')" id="tab-list" class="px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap">編集リスト</button>
+                <button onclick="setViewMode('kyote')" id="tab-kyote" class="px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap">共通テスト</button>
+            </div>
+
+            <!-- 右：ズーム切替（広・中・狭） -->
+            <div id="zoomControls" class="flex items-center gap-1 shrink-0">
+                <span class="text-[10px] text-slate-500 hidden sm:inline font-medium">表示幅:</span>
+                <div class="flex items-center bg-white border border-slate-200 rounded-lg p-0.5 text-[11px] font-bold">
+                    <button onclick="setZoom('wide')" id="zoom-wide" class="px-2 py-0.5 rounded-md transition-all">広</button>
+                    <button onclick="setZoom('medium')" id="zoom-medium" class="px-2 py-0.5 rounded-md transition-all">中</button>
+                    <button onclick="setZoom('narrow')" id="zoom-narrow" class="px-2 py-0.5 rounded-md transition-all">狭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 印刷時専用タイトルヘッダー -->
+    <div class="hidden print-only mb-2 border-b-2 border-slate-800 pb-1.5 justify-between items-end px-1">
+        <div>
+            <h1 id="printMainTitle" class="text-xl font-bold text-slate-900"></h1>
+            <p id="printUserName" class="text-sm font-semibold text-slate-700 hidden mt-0.5"></p>
+        </div>
+        <div class="text-xs text-slate-600" id="printDateLabel"></div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-1.5 sm:px-5 py-2.5 sm:py-4">
+
+        <!-- ステータス＆操作ヒントバー -->
+        <div id="statusBar" class="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 px-1 no-print">
+            <div id="summaryStats" class="font-semibold text-slate-700"></div>
+            <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-500">
+                <span>※空欄をドラッグで上下左右に移動 ／ 大学名・記号をクリックで編集</span>
+            </div>
+        </div>
+
+        <!-- 表エリア（連動・日程・ランク表示用） -->
+        <div id="printableArea" class="bg-white rounded-xl sm:rounded-2xl border border-slate-300 shadow-xs overflow-hidden">
+            <div id="scrollContainer" class="overflow-x-auto w-full">
+                <div id="tablesWrapper" class="w-max min-w-full p-2 sm:p-4 space-y-4">
+
+                    <!-- ① スケジュール表セクション -->
+                    <section id="scheduleSection" class="section-break">
+                        <div class="sticky left-0 flex flex-wrap items-center justify-between gap-2 mb-1.5 pb-1 border-b border-slate-200 max-w-[94vw] sm:max-w-none">
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">①</span>
+                                <h2 class="text-xs sm:text-sm font-bold text-slate-900">スケジュール表（ガントチャート）</h2>
+                            </div>
+                            <!-- 凡例 -->
+                            <div id="scheduleLegend" class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] sm:text-xs text-slate-700">
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-orange-500">▽</span>出願</span>
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-rose-600">□</span>受験</span>
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-blue-600">○</span>発表</span>
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-indigo-900">●</span>共テ発表</span>
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-emerald-600">△</span>手続</span>
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-blue-600">──→</span>手続期間</span>
+                            </div>
+                        </div>
+
+                        <table id="scheduleTable" class="plan-table text-xs">
+                            <!-- JSで生成 -->
+                        </table>
+                    </section>
+
+                    <!-- ② 志望校ランク表セクション -->
+                    <section id="rankSection" class="section-break">
+                        <div class="sticky left-0 flex flex-wrap items-center justify-between gap-2 mb-1.5 pb-1 border-b border-slate-200 max-w-[94vw] sm:max-w-none">
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">②</span>
+                                <h2 class="text-xs sm:text-sm font-bold text-slate-900">志望校ランク表（受験日 × 偏差値）</h2>
+                            </div>
+                            <!-- 凡例 -->
+                            <div id="rankLegend" class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] sm:text-xs text-slate-700">
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-rose-600">☆</span>挑戦</span>
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-blue-600">◎</span>実力相応</span>
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-emerald-600">△</span>押さえ</span>
+                                <span class="flex items-center gap-0.5"><span class="font-bold text-slate-500">○</span>その他</span>
+                            </div>
+                        </div>
+
+                        <table id="rankTable" class="plan-table text-xs">
+                            <!-- JSで生成 -->
+                        </table>
+                    </section>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- ③ 編集リストビュー（カード形式の並び替え・編集・削除） -->
+        <section id="editListSection" class="hidden space-y-2.5 pb-8 no-print">
+            <!-- JSでカード一覧を生成 -->
+        </section>
+
+        <!-- ④ 共通テスト日程 登録・編集パネル -->
+        <section id="kyoteSection" class="hidden pb-8 no-print">
+            <div class="max-w-xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="px-4 sm:px-5 py-3.5 bg-lime-50/80 border-b border-lime-200 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">共</span>
+                        <div>
+                            <h2 class="text-sm sm:text-base font-bold text-slate-900">共通テスト日程の設定</h2>
+                            <p class="text-[11px] text-slate-600">カレンダーの該当列を薄緑色でハイライト表示します</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 sm:p-5 space-y-4">
+                    <!-- 現在の登録状況 -->
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[10px] font-bold text-slate-500">現在の登録状況</div>
+                            <div id="kyoteTabPreview" class="text-xs sm:text-sm font-bold text-slate-800 mt-0.5">未登録</div>
+                        </div>
+                        <span id="kyoteTabBadge" class="hidden px-2 py-0.5 rounded-full bg-lime-100 border border-lime-300 text-emerald-800 text-[10px] font-bold shrink-0">カレンダー反映中</span>
+                    </div>
+
+                    <!-- 入力フォーム -->
+                    <form id="kyoteTabForm" onsubmit="handleKyoteSubmit(event, 'tab')" class="space-y-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-700">日程を選択（1日分または2日分）</span>
+                            <button type="button" id="kyotePresetBtnTab" onclick="presetKyoteTargetYear('tab')" class="px-2.5 py-1 rounded-lg bg-lime-100 hover:bg-lime-200 text-emerald-800 text-[11px] font-bold transition-colors">
+                                本番想定日を入力
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="kyoteTabDay1" class="block text-xs font-bold text-emerald-700 mb-1">1日目</label>
+                                <input type="date" id="kyoteTabDay1" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label for="kyoteTabDay2" class="block text-xs font-bold text-emerald-700 mb-1">2日目 <span class="text-[10px] font-normal text-slate-400">（1日のみの場合は空欄）</span></label>
+                                <input type="date" id="kyoteTabDay2" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <button type="button" onclick="clearKyoteDates()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors">
+                                日程をクリア
+                            </button>
+                            <button type="submit" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors">
+                                保存してカレンダーに反映
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- フローティングツールチップ -->
+    <div id="customTooltip" class="fixed z-50 hidden pointer-events-none bg-slate-900/95 text-white text-xs rounded-xl px-3 py-2 shadow-xl max-w-[260px] border border-slate-700">
+    </div>
+
+    <!-- モーダル1: 志望校 登録・編集フォーム（＋共通テスト切替） -->
+    <div id="formModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto no-print" onclick="if(event.target === this) closeFormModal()">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden my-auto border border-slate-200">
+            <div class="px-4 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50 gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                    <h3 id="formModalTitle" class="text-sm sm:text-base font-bold text-slate-900">志望校を追加</h3>
+                    <!-- 新規追加時のみ表示する切替ボタン -->
+                    <div id="modalModeTabs" class="flex items-center">
+                        <button type="button" id="modalSwitchToKyote" onclick="switchAddModalTab('kyote')" class="px-2 py-0.5 rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold transition-colors">
+                            共通テスト日程を追加
+                        </button>
+                        <button type="button" id="modalSwitchToSchool" onclick="switchAddModalTab('school')" class="hidden px-2 py-0.5 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold transition-colors">
+                            志望校を追加に戻る
+                        </button>
+                    </div>
+                </div>
+                <button type="button" onclick="closeFormModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 shrink-0" aria-label="閉じる">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- 志望校 登録・編集フォーム -->
+            <form id="schoolForm" onsubmit="handleFormSubmit(event)" class="p-4 sm:p-5 space-y-3.5 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="editId">
+                <div id="formError" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 text-xs font-semibold"></div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="inputUniv" class="block text-xs font-bold text-slate-700 mb-1">大学名 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="inputUniv" required placeholder="例：筑波大 / 早稲田大" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label for="inputFaculty" class="block text-xs font-bold text-slate-700 mb-1">学部・学科</label>
+                        <input type="text" id="inputFaculty" placeholder="例：理工・数学" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="inputMethod" class="block text-xs font-bold text-slate-700 mb-1">受験方式</label>
+                    <input type="text" id="inputMethod" placeholder="例：前期 / 一般 / 共テ利用" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm">
+                    <div class="flex flex-wrap gap-1.5 mt-1.5">
+                        <button type="button" onclick="setMethod('前期', false)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">前期</button>
+                        <button type="button" onclick="setMethod('後期', false)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">後期</button>
+                        <button type="button" onclick="setMethod('一般', false)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">一般</button>
+                        <button type="button" onclick="setMethod('全学部', false)" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">全学部</button>
+                        <button type="button" onclick="setMethod('共テ利用', true)" class="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">共テ利用</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+                    <div class="sm:col-span-2">
+                        <span class="block text-xs font-bold text-slate-700 mb-1">志望区分（レベル）</span>
+                        <div class="grid grid-cols-2 gap-1.5 text-xs">
+                            <label class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 hover:bg-rose-50/50 cursor-pointer has-[:checked]:border-rose-400 has-[:checked]:bg-rose-50">
+                                <input type="radio" name="level" value="challenge" class="accent-rose-600">
+                                <span class="font-bold text-rose-600">☆ 挑戦</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer has-[:checked]:border-blue-400 has-[:checked]:bg-blue-50">
+                                <input type="radio" name="level" value="target" checked class="accent-blue-600">
+                                <span class="font-bold text-blue-600">◎ 実力相応</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 hover:bg-emerald-50/50 cursor-pointer has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-50">
+                                <input type="radio" name="level" value="safety" class="accent-emerald-600">
+                                <span class="font-bold text-emerald-600">△ 押さえ</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer has-[:checked]:border-slate-400 has-[:checked]:bg-slate-100">
+                                <input type="radio" name="level" value="other" class="accent-slate-600">
+                                <span class="font-bold text-slate-600">○ その他</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="inputDeviation" class="block text-xs font-bold text-slate-700 mb-1">目安偏差値</label>
+                        <select id="inputDeviation" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white focus:border-indigo-500 outline-none text-sm font-bold text-slate-800">
+                            <option value="75">75</option>
+                            <option value="72.5">72.5</option>
+                            <option value="70">70</option>
+                            <option value="67.5">67.5</option>
+                            <option value="65">65</option>
+                            <option value="62.5">62.5</option>
+                            <option value="60" selected>60</option>
+                            <option value="57.5">57.5</option>
+                            <option value="55">55</option>
+                            <option value="52.5">52.5</option>
+                            <option value="50">50</option>
+                            <option value="47.5">47.5</option>
+                            <option value="45">45</option>
+                            <option value="42.5">42.5</option>
+                            <option value="40">40</option>
+                            <option value="37.5">37.5</option>
+                            <option value="35">35</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                    <div id="formDateRangeLabel" class="text-xs font-bold text-slate-700">入試日程（1月〜3月）</div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="inputAppDate" class="block text-[11px] font-bold text-orange-600 mb-1">▽ 出願締切</label>
+                            <input type="date" id="inputAppDate" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 focus:border-indigo-500 outline-none text-xs sm:text-sm">
+                        </div>
+                        <div>
+                            <label for="inputExamDate" class="block text-[11px] font-bold text-rose-600 mb-1">□ 受験日 <span class="font-normal text-slate-400">(共テ利用は空欄)</span></label>
+                            <input type="date" id="inputExamDate" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 focus:border-indigo-500 outline-none text-xs sm:text-sm">
+                        </div>
+                        <div>
+                            <label for="inputResultDate" class="block text-[11px] font-bold text-blue-600 mb-1">○ 合格発表日</label>
+                            <input type="date" id="inputResultDate" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 focus:border-indigo-500 outline-none text-xs sm:text-sm">
+                        </div>
+                        <div>
+                            <label for="inputProcDate" class="block text-[11px] font-bold text-emerald-600 mb-1">△ 入学手続締切</label>
+                            <input type="date" id="inputProcDate" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 focus:border-indigo-500 outline-none text-xs sm:text-sm">
+                        </div>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer pt-0.5">
+                        <input type="checkbox" id="inputIsKyoteResult" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                        <span>私立共テ利用の発表として <strong class="text-indigo-900">●</strong> で表示する</span>
+                    </label>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button type="button" id="modalDeleteBtn" class="hidden px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors">
+                        削除する
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">キャンセル</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors">保存する</button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- 共通テスト日程 追加・編集フォーム（モーダル内切替） -->
+            <form id="modalKyoteForm" onsubmit="handleKyoteSubmit(event, 'modal')" class="hidden p-4 sm:p-5 space-y-4">
+                <div class="rounded-xl bg-lime-50 border border-lime-200 px-3 py-2 text-xs text-emerald-900">
+                    共通テスト日程を登録すると、カレンダーの該当列全体が薄緑色でハイライトされます。
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700">日程を選択（1日分または2日分）</span>
+                    <button type="button" id="kyotePresetBtnModal" onclick="presetKyoteTargetYear('modal')" class="px-2.5 py-1 rounded-lg bg-lime-100 hover:bg-lime-200 text-emerald-800 text-[11px] font-bold transition-colors">
+                        本番想定日を入力
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="kyoteModalDay1" class="block text-xs font-bold text-emerald-700 mb-1">1日目</label>
+                        <input type="date" id="kyoteModalDay1" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label for="kyoteModalDay2" class="block text-xs font-bold text-emerald-700 mb-1">2日目 <span class="text-[10px] font-normal text-slate-400">（1日のみの場合は空欄）</span></label>
+                        <input type="date" id="kyoteModalDay2" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm">
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button type="button" onclick="clearKyoteDates(true)" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors">
+                        クリア
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">キャンセル</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors">保存して反映</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- モーダル2: オプション（3×3 カラフルアイコンランチャー ＆ 個別詳細設定） -->
+    <div id="optionsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto no-print" onclick="if(event.target === this) closeOptionsModal()">
+        <div class="bg-[#fdfaf3] rounded-3xl shadow-2xl w-full max-w-md overflow-hidden my-auto border border-amber-200/70">
+
+            <!-- Step 1: 3×3 アイコンランチャー ホーム画面 -->
+            <div id="optionsHomeView">
+                <div class="px-5 py-3.5 border-b border-amber-200/60 flex items-center justify-between bg-[#f7f2e6]">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-xl bg-slate-800 text-white flex items-center justify-center shadow-xs">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        </span>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">オプションメニュー</h3>
+                            <p class="text-[10px] text-slate-500">アイコンを選んで設定・出力を開きます</p>
+                        </div>
+                    </div>
+                    <button onclick="closeOptionsModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-amber-200/40 transition-colors" aria-label="閉じる">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <!-- 3×3 カラフルアイコン グリッド -->
+                <div class="p-5 sm:p-6">
+                    <div class="grid grid-cols-3 gap-x-4 gap-y-5">
+
+                        <!-- 1行目-1: 画像出力 -->
+                        <button type="button" onclick="showOptionDetail('png')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #c272f2;">
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M9.2 4.5L7.8 6.5H5.5C4.1 6.5 3 7.6 3 9V17.5C3 18.9 4.1 20 5.5 20H18.5C19.9 20 21 18.9 21 17.5V9C21 7.6 19.9 6.5 18.5 6.5H16.2L14.8 4.5H9.2ZM12 9.2C14.3 9.2 16.2 11.1 16.2 13.4C16.2 15.7 14.3 17.6 12 17.6C9.7 17.6 7.8 15.7 7.8 13.4C7.8 11.1 9.7 9.2 12 9.2ZM12 11.2C10.8 11.2 9.8 12.2 9.8 13.4C9.8 14.6 10.8 15.6 12 15.6C13.2 15.6 14.2 14.6 14.2 13.4C14.2 12.2 13.2 11.2 12 11.2Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">画像出力</span>
+                        </button>
+
+                        <!-- 1行目-2: 対象年度 -->
+                        <button type="button" onclick="showOptionDetail('year')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #7594f0;">
+                                <span id="badge-year" class="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-slate-900 text-white text-[9px] font-bold shadow-sm">2027</span>
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M7 3C6.4 3 6 3.4 6 4V5H5C3.9 5 3 5.9 3 7V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V7C21 5.9 20.1 5 19 5H18V4C18 3.4 17.6 3 17 3C16.4 3 16 3.4 16 4V5H8V4C8 3.4 7.6 3 7 3ZM5 10H19V19H5V10ZM7.5 12V14H9.5V12H7.5ZM11 12V14H13V12H11ZM14.5 12V14H16.5V12H14.5ZM7.5 15.5V17.5H9.5V15.5H7.5ZM11 15.5V17.5H13V15.5H11Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">対象年度</span>
+                        </button>
+
+                        <!-- 1行目-3: 偏差値レンジ -->
+                        <button type="button" onclick="showOptionDetail('range')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #f6c458;">
+                                <span id="badge-range" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-[#fdfaf3] shadow-xs"></span>
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M4 19H20V21H4V19ZM6 12H9V17H6V12ZM10.5 7H13.5V17H10.5V7ZM15 4H18V17H15V4Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">偏差値レンジ</span>
+                        </button>
+
+                        <!-- 2行目-1: アラート表示 -->
+                        <button type="button" onclick="showOptionDetail('alert')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #f288ac;">
+                                <span id="badge-alert" class="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-bold shadow-sm">ON</span>
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 22C13.1 22 14 21.1 14 20H10C10 21.1 10.9 22 12 22ZM18 16V11C18 7.9 16.4 5.4 13.5 4.7V4C13.5 3.2 12.8 2.5 12 2.5C11.2 2.5 10.5 3.2 10.5 4V4.7C7.6 5.4 6 7.9 6 11V16L4 18V19H20V18L18 16Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">アラート表示</span>
+                        </button>
+
+                        <!-- 2行目-2: 印刷（氏名印字・白黒最適化・PDF直接保存・印刷を統合） -->
+                        <button type="button" onclick="showOptionDetail('print')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #8e7b68;">
+                                <span id="badge-print" class="hidden absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-slate-900 text-white text-[9px] font-bold shadow-sm">白黒</span>
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M7 3H17V7H7V3ZM5 8H19C20.1 8 21 8.9 21 10V15C21 16.1 20.1 17 19 17H17V21H7V17H5C3.9 17 3 16.1 3 15V10C3 8.9 3.9 8 5 8ZM9 15V19H15V15H9ZM17.5 10.5C16.9 10.5 16.5 10.9 16.5 11.5C16.5 12.1 16.9 12.5 17.5 12.5C18.1 12.5 18.5 12.1 18.5 11.5C18.5 10.9 18.1 10.5 17.5 10.5Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">印刷・PDF</span>
+                        </button>
+
+                        <!-- 2行目-3: サンプル読込 -->
+                        <button type="button" onclick="showOptionDetail('sample')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #e2d454;">
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2L14.2 8.2L20.5 10.4L14.2 12.6L12 18.8L9.8 12.6L3.5 10.4L9.8 8.2L12 2ZM18.5 15L19.4 17.6L22 18.5L19.4 19.4L18.5 22L17.6 19.4L15 18.5L17.6 17.6L18.5 15Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">サンプル読込</span>
+                        </button>
+
+                        <!-- 3行目-1: データ保存・引継 -->
+                        <button type="button" onclick="showOptionDetail('transfer')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #60cfa9;">
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M10.6 13.4C9.2 12 9.2 9.7 10.6 8.3L14.1 4.8C15.5 3.4 17.8 3.4 19.2 4.8C20.6 6.2 20.6 8.5 19.2 9.9L17.4 11.7L16 10.3L17.8 8.5C18.4 7.9 18.4 6.9 17.8 6.2C17.2 5.6 16.2 5.6 15.5 6.2L12 9.7C11.4 10.3 11.4 11.3 12 12C12.3 12.3 12.7 12.5 13.1 12.5L11.7 13.9C11.3 13.8 10.9 13.7 10.6 13.4ZM13.4 10.6C14.8 12 14.8 14.3 13.4 15.7L9.9 19.2C8.5 20.6 6.2 20.6 4.8 19.2C3.4 17.8 3.4 15.5 4.8 14.1L6.6 12.3L8 13.7L6.2 15.5C5.6 16.1 5.6 17.1 6.2 17.8C6.8 18.4 7.8 18.4 8.5 17.8L12 14.3C12.6 13.7 12.6 12.7 12 12C11.7 11.7 11.3 11.5 10.9 11.5L12.3 10.1C12.7 10.2 13.1 10.3 13.4 10.6Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">データ保存・引継</span>
+                        </button>
+
+                        <!-- 3行目-2: 表示設定 -->
+                        <button type="button" onclick="showOptionDetail('display')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #76c470;">
+                                <span id="badge-display" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-800 border-2 border-[#fdfaf3] shadow-xs"></span>
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M4 6H13V8H4V6ZM16 6H20V8H16V6ZM14 4.5C15.1 4.5 16 5.4 16 6.5V7.5C16 8.6 15.1 9.5 14 9.5C12.9 9.5 12 8.6 12 7.5V6.5C12 5.4 12.9 4.5 14 4.5ZM4 11H8V13H4V11ZM11 11H20V13H11V11ZM9.5 9.5C10.6 9.5 11.5 10.4 11.5 11.5V12.5C11.5 13.6 10.6 14.5 9.5 14.5C8.4 14.5 7.5 13.6 7.5 12.5V11.5C7.5 10.4 8.4 9.5 9.5 9.5ZM4 16H14V18H4V16ZM17 16H20V18H17V16ZM15.5 14.5C16.6 14.5 17.5 15.4 17.5 16.5V17.5C17.5 18.6 16.6 19.5 15.5 19.5C14.4 19.5 13.5 18.6 13.5 17.5V16.5C13.5 15.4 14.4 14.5 15.5 14.5Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">表示設定</span>
+                        </button>
+
+                        <!-- 3行目-3: データ初期化 -->
+                        <button type="button" onclick="showOptionDetail('reset')" class="option-tile flex flex-col items-center gap-1.5 group focus:outline-none">
+                            <div class="option-tile-icon relative w-16 h-16 sm:w-[70px] sm:h-[70px] flex items-center justify-center text-white" style="background-color: #e06d62;">
+                                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M9 3V4H4V6H5V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V6H20V4H15V3H9ZM7 6H17V19H7V6ZM9 8V17H11V8H9ZM13 8V17H15V8H13Z"/>
+                                </svg>
+                            </div>
+                            <span class="text-[11px] font-bold text-slate-700 leading-tight text-center">データ初期化</span>
+                        </button>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: 選択したオプションの個別詳細設定画面 -->
+            <div id="optionsDetailView" class="hidden">
+                <!-- 詳細画面ヘッダー -->
+                <div class="px-4 py-3 border-b border-amber-200/60 flex items-center justify-between gap-2 bg-[#f7f2e6]">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button type="button" onclick="backToOptionsHome()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 border border-amber-200/80 text-slate-700 text-xs font-bold flex items-center gap-1 shrink-0 transition-colors shadow-2xs">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path></svg>
+                            <span>戻る</span>
+                        </button>
+                        <div id="detailHeaderIcon" class="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 shadow-xs"></div>
+                        <h3 id="detailHeaderTitle" class="text-sm font-bold text-slate-900 truncate"></h3>
+                    </div>
+                    <button onclick="closeOptionsModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-amber-200/40 shrink-0" aria-label="閉じる">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <!-- 詳細パネル群（選択した1つのみ表示） -->
+                <div class="p-5 bg-white text-xs max-h-[75vh] overflow-y-auto">
+
+                    <!-- 詳細1: 画像出力 -->
+                    <div id="optDetail-png" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            スケジュール表と志望校ランク表を、横スクロール部分も含めて1枚の高解像度PNG画像として書き出します。タブレット・スマホではプレビュー画像を長押しして写真に保存できます。
+                        </p>
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-600">
+                            ※「印刷・PDF」メニューで設定した氏名・メモや白黒最適化モードも、画像出力に反映されます。
+                        </div>
+                        <button type="button" onclick="closeOptionsModal(); openPngExportModal();" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            高解像度PNG画像を生成する
+                        </button>
+                    </div>
+
+                    <!-- 詳細2: 対象年度 -->
+                    <div id="optDetail-year" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            カレンダーの対象入試年度を変更します。年度を切り替えると、曜日・うるう年（2/29）・祝日および登録済み日程の年が自動で連動します。通常は4〜12月なら翌年、1〜3月なら今年が自動判定されます。
+                        </p>
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+                            <label for="optTargetYear" class="block font-bold text-slate-700">対象入試年度を選択</label>
+                            <select id="optTargetYear" onchange="handleYearChange(Number(this.value))" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-sm text-slate-800 outline-none focus:border-indigo-500">
+                                <!-- JSで生成 -->
+                            </select>
+                            <button type="button" onclick="resetTargetYearAuto()" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold transition-colors">
+                                自動判定の年度に戻す
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 詳細3: 偏差値レンジ -->
+                    <div id="optDetail-range" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            志望校ランク表（下段）に表示する偏差値の上限と下限を設定します。自分の志望帯に合わせて絞ることで、使わない行が減り縦方向にスッキリ見やすくなります。
+                        </p>
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="optDevMax" class="block font-bold text-slate-700 mb-1">上限（難しい側）</label>
+                                <select id="optDevMax" onchange="handleOptionChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-sm">
+                                    <option value="75">75</option>
+                                    <option value="72.5">72.5</option>
+                                    <option value="70">70</option>
+                                    <option value="67.5">67.5</option>
+                                    <option value="65">65</option>
+                                    <option value="60">60</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="optDevMin" class="block font-bold text-slate-700 mb-1">下限（易しい側）</label>
+                                <select id="optDevMin" onchange="handleOptionChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-sm">
+                                    <option value="55">55</option>
+                                    <option value="50">50</option>
+                                    <option value="45">45</option>
+                                    <option value="40">40</option>
+                                    <option value="35">35</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 詳細4: アラート表示 -->
+                    <div id="optDetail-alert" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            同じ日に複数の個別試験日が重なったとき、下段の「志望校ランク表」側にも赤枠の重複アラートを表示するかどうかを切り替えられます。（上段のスケジュール表には常に重複アラートが表示されます）
+                        </p>
+                        <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-4 border border-slate-200 cursor-pointer">
+                            <div>
+                                <div class="font-bold text-slate-800 text-sm">ランク表にも重複アラートを表示</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">OFFにするとランク表は通常表示になります</div>
+                            </div>
+                            <input type="checkbox" id="optRankConflictAlert" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-rose-600 focus:ring-rose-500 shrink-0">
+                        </label>
+                    </div>
+
+                    <!-- 詳細5: 印刷・PDF（氏名・メモ印字 ＋ 白黒最適化 ＋ A4横向きPDF直接DL ＋ ブラウザ印刷） -->
+                    <div id="optDetail-print" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            スケジュール表と志望校ランク表をA4横向き1ページに収めてPDF保存・印刷します。タブレット・スマホや一部ブラウザでも確実に保存できる「PDF直接ダウンロード」がおすすめです。
+                        </p>
+
+                        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-2">
+                            <label for="optHeaderTitle" class="block font-bold text-slate-700">氏名・メモの印字（任意）</label>
+                            <input type="text" id="optHeaderTitle" oninput="handleOptionChange()" placeholder="例：3年2組 山田 太郎（第1回計画案）" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:border-indigo-500 outline-none text-sm">
+                            <p class="text-[10px] text-slate-500">空欄の場合は印字されません（PDF・PNG画像・印刷すべてに反映）</p>
+                        </div>
+
+                        <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3.5 border border-slate-200 cursor-pointer">
+                            <div>
+                                <div class="font-bold text-slate-800 text-xs sm:text-sm">白黒印刷に最適化する</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">共テ列を斜線ハッチング、重複を太黒枠・矢印を濃黒にします</div>
+                            </div>
+                            <input type="checkbox" id="optBwMode" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-slate-800 focus:ring-slate-600 shrink-0">
+                        </label>
+
+                        <div class="space-y-2.5 pt-1">
+                            <button type="button" onclick="downloadPlanPdf()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-all">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                A4横向きPDFを直接ダウンロード
+                            </button>
+
+                            <!-- PDF生成直後の補助パネル（自動DL制限環境・iPad/iPhone向け） -->
+                            <div id="pdfReadyBox" class="hidden rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold text-indigo-900">PDFを作成しました</span>
+                                    <span id="pdfReadyFileName" class="text-[10px] font-mono text-indigo-700 truncate"></span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <a id="pdfOpenTabLink" target="_blank" rel="noopener" class="py-1.5 px-2.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-800 text-[11px] font-bold text-center transition-colors">
+                                        新しいタブで開く
+                                    </a>
+                                    <a id="pdfRedownloadLink" download="juken_plan.pdf" class="py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold text-center transition-colors">
+                                        再ダウンロード
+                                    </a>
+                                </div>
+                            </div>
+
+                            <button type="button" onclick="triggerBrowserPrint()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                                ブラウザの印刷画面を開く（PC向け）
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 詳細6: サンプル読込 -->
+                    <div id="optDetail-sample" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            動作確認用のサンプル志望校（6校）と、対象年度の共通テスト本番想定日を一括で読み込みます。使い方を試したいときや見本を確認したいときに便利です。
+                        </p>
+                        <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900">
+                            ※現在登録されているデータはサンプルに上書きされます。
+                        </div>
+                        <button type="button" onclick="closeOptionsModal(); confirmAction('サンプルデータを読み込みますか？', '現在の登録内容はサンプル（6校＋共通テスト日程）に置き換わります。', reloadSampleData)" class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-xs transition-colors">
+                            サンプルデータを読み込む
+                        </button>
+                    </div>
+
+                    <!-- 詳細7: データ保存・引継 -->
+                    <div id="optDetail-transfer" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            現在の計画データをURLや引き継ぎコードに変換して保存・移行できます。メモ帳やLINE、Google Classroom等に控えておくと、別端末への移動や万が一のデータ消失時にすぐ復元できます。
+                        </p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button type="button" onclick="copyShareUrl()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition-colors shadow-xs">
+                                復元・共有用URLをコピー
+                            </button>
+                            <button type="button" onclick="copyTransferCode()" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-bold transition-colors">
+                                引き継ぎコードをコピー
+                            </button>
+                        </div>
+
+                        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-2">
+                            <label for="restoreCodeInput" class="block font-bold text-slate-700">URLまたは引き継ぎコードから復元</label>
+                            <textarea id="restoreCodeInput" rows="3" placeholder="コピーしたURLまたは引き継ぎコードをここに貼り付け" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:border-indigo-500 outline-none text-xs font-mono"></textarea>
+                            <button type="button" onclick="restoreFromInputCode()" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors">
+                                貼り付けたデータで復元する
+                            </button>
+                        </div>
+
+                        <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 leading-relaxed">
+                            💡 <strong>iPad / iPhoneをお使いの方へ：</strong>Safariの通常タブでは7日間開かないとデータが消える場合があります。共有ボタンから<strong>「ホーム画面に追加」</strong>して使うか、上の復元用URLをメモ帳等に控えておくと安心です。
+                        </div>
+                    </div>
+
+                    <!-- 詳細8: 表示設定 -->
+                    <div id="optDetail-display" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            表の見た目や矢印・ハイライトの表示を好みに合わせて細かく調整できます。（印刷やPDF・PNG画像出力にも連動します）
+                        </p>
+                        <div class="space-y-2">
+                            <div class="text-[11px] font-bold text-slate-500 px-0.5">基本表示</div>
+                            <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200 cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-800 text-xs sm:text-sm">カレンダーに「曜日」を表示</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">OFFにすると日付ヘッダーが1行分スリムになります</div>
+                                </div>
+                                <input type="checkbox" id="optShowWeekday" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
+                            </label>
+
+                            <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200 cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-800 text-xs sm:text-sm">大学名の下に「偏差値」を表示</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">OFFにすると左列がすっきりし、方式名が見やすくなります</div>
+                                </div>
+                                <input type="checkbox" id="optShowSchoolDeviation" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
+                            </label>
+
+                            <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200 cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-800 text-xs sm:text-sm">「凡例（記号の説明）」を表示</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">OFFにすると表の上の余白が減り、一覧性が上がります</div>
+                                </div>
+                                <input type="checkbox" id="optShowLegend" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
+                            </label>
+
+                            <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200 cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-800 text-xs sm:text-sm">「土日・祝日」を色分けハイライト</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">OFFにすると共テ列や重複アラートがより際立ちます</div>
+                                </div>
+                                <input type="checkbox" id="optShowWeekendHighlight" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
+                            </label>
+                        </div>
+
+                        <div class="space-y-2 pt-2 border-t border-slate-100">
+                            <div class="text-[11px] font-bold text-slate-500 px-0.5">スケジュール表の矢印・接続線（区間別）</div>
+                            <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200 cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-800 text-xs sm:text-sm flex items-center gap-1.5">
+                                        <span class="text-orange-500 font-bold">──→</span>
+                                        <span>出願締切 → 受験日</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">出願から本番までの期間をオレンジ矢印で結びます（初期OFF）</div>
+                                </div>
+                                <input type="checkbox" id="optShowLineAppToExam" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-orange-500 focus:ring-orange-500 shrink-0">
+                            </label>
+
+                            <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200 cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-800 text-xs sm:text-sm flex items-center gap-1.5">
+                                        <span class="text-slate-500 font-bold">- - -</span>
+                                        <span>受験日 → 合格発表</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">受験から結果発表までを点線で結びます</div>
+                                </div>
+                                <input type="checkbox" id="optShowLineExamToResult" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-slate-600 focus:ring-slate-500 shrink-0">
+                            </label>
+
+                            <label class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200 cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-800 text-xs sm:text-sm flex items-center gap-1.5">
+                                        <span class="text-blue-600 font-bold">──→</span>
+                                        <span>合格発表 → 入学手続締切</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">手続猶予期間を青矢印で結びます</div>
+                                </div>
+                                <input type="checkbox" id="optShowLineResultToProc" onchange="handleOptionChange()" class="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 詳細9: データ初期化 -->
+                    <div id="optDetail-reset" class="opt-detail-panel hidden space-y-4">
+                        <p class="text-slate-600 leading-relaxed">
+                            現在登録されているすべての志望校データと共通テスト日程を消去し、真っさらな状態から作り直します。
+                        </p>
+                        <div class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-[11px] text-rose-800">
+                            ⚠️ 消去したデータは元に戻せません。必要な場合は先に「データ保存・引継」からURLまたはコードを控えてください。
+                        </div>
+                        <button type="button" onclick="closeOptionsModal(); confirmAction('すべてのデータを消去しますか？', '登録されている志望校と共通テスト日程がすべて削除されます。', clearAllData)" class="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-xs transition-colors">
+                            すべてのデータを消去する
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- モーダル3: PNG画像出力プレビュー -->
+    <div id="pngModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto no-print" onclick="if(event.target === this) closePngModal()">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden my-auto border border-slate-200">
+            <div class="px-4 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">画像（PNG）出力プレビュー</h3>
+                    <p class="text-[11px] text-slate-500">スケジュール表と志望校ランク表を高解像度1枚画像にまとめました</p>
+                </div>
+                <button onclick="closePngModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="p-4 space-y-3">
+                <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-900">
+                    📱 <strong>タブレット・スマホの方：</strong>下の画像を<strong>長押し</strong>して「写真に保存」または「画像を保存」を選ぶと確実に保存できます。
+                </div>
+
+                <div class="max-h-[58vh] overflow-auto bg-slate-100 rounded-xl border border-slate-200 p-2 text-center">
+                    <img id="pngPreviewImg" alt="受験計画表プレビュー" class="max-w-full h-auto mx-auto rounded shadow-sm bg-white" />
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <div class="text-[11px] text-slate-500" id="pngMetaInfo"></div>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" onclick="closePngModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">閉じる</button>
+                        <a id="pngDownloadLink" download="juken_plan.png" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs inline-flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            PNG画像をダウンロード
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- モーダル4: 汎用確認ダイアログ -->
+    <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 border border-slate-200">
+            <h3 id="confirmTitle" class="text-base font-bold text-slate-900 mb-1.5">確認</h3>
+            <p id="confirmMessage" class="text-xs sm:text-sm text-slate-600 mb-5 leading-relaxed"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">キャンセル</button>
+                <button id="confirmOkBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs">実行する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- モーダル5: 試験日重複の保存確認ダイアログ -->
+    <div id="conflictModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-rose-200">
+            <div class="bg-rose-50 px-5 py-3.5 border-b border-rose-200 flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-sm sm:text-base font-bold text-rose-800">試験日が重複しています</h3>
+                    <p id="conflictDateText" class="text-xs font-semibold text-rose-600"></p>
+                </div>
+            </div>
+
+            <div class="p-5 space-y-3">
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    同じ試験日に以下の志望校がすでに登録されています。このまま重複を許可して保存しますか？
+                </p>
+                <ul id="conflictSchoolList" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 max-h-40 overflow-y-auto text-xs">
+                </ul>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row justify-end gap-2">
+                <button type="button" onclick="closeConflictModal()" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition-colors">
+                    戻って修正する
+                </button>
+                <button type="button" id="conflictSaveAnywayBtn" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors">
+                    このまま保存する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <script>
+        /**
+         * 受験計画表メーカー（完全統合・PDF直接出力＆公開対応 完成版）
+         */
+        const STORAGE_KEY = 'juken_plan_app_v3';
+
+        const ZOOM_WIDTHS = {
+            wide: 32,
+            medium: 22,
+            narrow: 15
+        };
+
+        const ALL_DEVIATIONS = ['75', '72.5', '70', '67.5', '65', '62.5', '60', '57.5', '55', '52.5', '50', '47.5', '45', '42.5', '40', '37.5', '35'];
+
+        const LEVEL_INFO = {
+            challenge: { symbol: '☆', label: '挑戦',     colorClass: 'text-rose-600',    bgClass: 'bg-rose-50 border-rose-200',    hex: '#e11d48', bgHex: '#fff1f2' },
+            target:    { symbol: '◎', label: '実力相応', colorClass: 'text-blue-600',    bgClass: 'bg-blue-50 border-blue-200',    hex: '#2563eb', bgHex: '#eff6ff' },
+            safety:    { symbol: '△', label: '押さえ',   colorClass: 'text-emerald-600', bgClass: 'bg-emerald-50 border-emerald-200', hex: '#059669', bgHex: '#ecfdf5' },
+            other:     { symbol: '○', label: 'その他',   colorClass: 'text-slate-600',   bgClass: 'bg-slate-100 border-slate-300', hex: '#475569', bgHex: '#f1f5f9' }
+        };
+
+        /**
+         * 対象入試年度の自動判定（4〜12月は翌年、1〜3月は今年）
+         */
+        function getAutoTargetYear() {
+            const now = new Date();
+            const m = now.getMonth() + 1;
+            return m >= 4 ? now.getFullYear() + 1 : now.getFullYear();
+        }
+
+        /**
+         * 指定年の1月第3土日（共通テスト本番想定日）を計算
+         */
+        function getKyoteWeekend(year) {
+            const jan1 = new Date(year, 0, 1);
+            const firstSatOffset = (6 - jan1.getDay() + 7) % 7;
+            const firstSatDay = 1 + firstSatOffset;
+            const thirdSatDay = firstSatDay + 14;
+            const d1 = formatDateISO(new Date(year, 0, thirdSatDay));
+            const d2 = formatDateISO(new Date(year, 0, thirdSatDay + 1));
+            return { day1: d1, day2: d2 };
+        }
+
+        /**
+         * 指定年の1〜3月の日本の祝日マップを生成
+         */
+        function getHolidaysForYear(year) {
+            const map = {};
+            map[`${year}-01-01`] = '元日';
+            const jan1 = new Date(year, 0, 1);
+            const firstMonOffset = (1 - jan1.getDay() + 7) % 7;
+            const secondMonDay = 1 + firstMonOffset + 7;
+            map[formatDateISO(new Date(year, 0, secondMonDay))] = '成人の日';
+            map[`${year}-02-11`] = '建国記念の日';
+            map[`${year}-02-23`] = '天皇誕生日';
+            const vernalDay = Math.floor(20.8431 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
+            map[`${year}-03-${String(vernalDay).padStart(2, '0')}`] = '春分の日';
+            return map;
+        }
+
+        /**
+         * 指定年度のサンプル志望校データを生成
+         */
+        function buildSampleSchools(year) {
+            return [
+                {
+                    id: 's1', univ: '筑波大', faculty: '理工・数学', method: '前期', level: 'challenge', deviation: '62.5',
+                    applicationDate: `${year}-02-03`, examDate: `${year}-02-25`, resultDate: `${year}-03-08`, isKyoteResult: false, procedureDate: `${year}-03-14`
+                },
+                {
+                    id: 's2', univ: '千葉大', faculty: '教育・数学', method: '後期', level: 'target', deviation: '57.5',
+                    applicationDate: `${year}-02-03`, examDate: `${year}-03-12`, resultDate: `${year}-03-18`, isKyoteResult: false, procedureDate: `${year}-03-20`
+                },
+                {
+                    id: 's3', univ: '早稲田大', faculty: '教育・数学', method: '一般', level: 'challenge', deviation: '65',
+                    applicationDate: `${year}-01-20`, examDate: `${year}-02-19`, resultDate: `${year}-03-01`, isKyoteResult: false, procedureDate: `${year}-03-08`
+                },
+                {
+                    id: 's4', univ: '東京理科大', faculty: '理・数学', method: 'B方式', level: 'target', deviation: '60',
+                    applicationDate: `${year}-01-22`, examDate: `${year}-02-05`, resultDate: `${year}-02-15`, isKyoteResult: false, procedureDate: `${year}-02-24`
+                },
+                {
+                    id: 's5', univ: '明治大', faculty: '理工・数学', method: '全学部', level: 'target', deviation: '60',
+                    applicationDate: `${year}-01-25`, examDate: `${year}-02-05`, resultDate: `${year}-02-14`, isKyoteResult: false, procedureDate: `${year}-02-22`
+                },
+                {
+                    id: 's6', univ: '法政大', faculty: '理工・応用', method: '共テ利用', level: 'safety', deviation: '55',
+                    applicationDate: `${year}-01-16`, examDate: '', resultDate: `${year}-02-16`, isKyoteResult: true, procedureDate: `${year}-02-26`
+                }
+            ];
+        }
+
+        // アプリ状態
+        let state = {
+            schools: [],
+            kyote: { day1: '', day2: '' },
+            options: {
+                targetYear: getAutoTargetYear(),
+                showRankConflict: true,
+                devMax: '70',
+                devMin: '40',
+                headerTitle: '',
+                bwMode: false,
+                showWeekday: true,
+                showSchoolDeviation: true,
+                showLegend: true,
+                showWeekendHighlight: true,
+                showLineAppToExam: false,
+                showLineExamToResult: true,
+                showLineResultToProc: true
+            },
+            period: 'all',
+            viewMode: 'linked',
+            zoom: window.innerWidth < 768 ? 'medium' : 'wide'
+        };
+
+        let pendingConfirmCallback = null;
+        let isDraggingScroll = false;
+        let lastPdfObjectUrl = null;
+
+        // 初期化
+        window.onload = function () {
+            initYearSelectOptions();
+            loadInitialData();
+            applyBwModeUI();
+            applyZoomUI();
+            applyViewModeUI();
+            syncDateInputBounds();
+            renderAll();
+            initDragToScroll();
+            checkUrlHashRestore();
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('[data-conflict-tip]')) {
+                    hideTooltip();
+                }
+            });
+        };
+
+        function initYearSelectOptions() {
+            const autoY = getAutoTargetYear();
+            const sel = document.getElementById('optTargetYear');
+            let html = '';
+            for (let y = autoY - 1; y <= autoY + 4; y++) {
+                html += `<option value="${y}">${y}年度入試${y === autoY ? '（自動）' : ''}</option>`;
+            }
+            sel.innerHTML = html;
+        }
+
+        function loadInitialData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed.schools)) state.schools = parsed.schools;
+                    if (parsed.kyote) state.kyote = { day1: parsed.kyote.day1 || '', day2: parsed.kyote.day2 || '' };
+                    if (parsed.options) state.options = { ...state.options, ...parsed.options };
+                } else {
+                    // 初回起動時：サンプル志望校を入れつつ、共通テスト日程は必ず未登録（空）にする
+                    const autoY = getAutoTargetYear();
+                    state.options.targetYear = autoY;
+                    state.schools = buildSampleSchools(autoY);
+                    state.kyote = { day1: '', day2: '' };
+                    saveAll();
+                }
+            } catch (e) {
+                console.error('Load error:', e);
+                const autoY = getAutoTargetYear();
+                state.options.targetYear = autoY;
+                state.schools = buildSampleSchools(autoY);
+                state.kyote = { day1: '', day2: '' };
+            }
+        }
+
+        function saveAll() {
+            try {
+                const payload = {
+                    schools: state.schools,
+                    kyote: state.kyote,
+                    options: state.options
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {
+                console.error('Save error:', e);
+                showToast('保存に失敗しました', 'error');
+            }
+        }
+
+        /**
+         * 2Dドラッグスクロール（カーソルは常に通常の矢印）
+         */
+        function initDragToScroll() {
+            const container = document.getElementById('scrollContainer');
+            if (!container) return;
+
+            let isPointerDown = false;
+            let startX = 0;
+            let startY = 0;
+            let startScrollLeft = 0;
+            let startWindowScrollY = 0;
+            let hasMoved = false;
+
+            container.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                if (e.target.closest('button, input, select, textarea, a')) return;
+
+                isPointerDown = true;
+                hasMoved = false;
+                startX = e.clientX;
+                startY = e.clientY;
+                startScrollLeft = container.scrollLeft;
+                startWindowScrollY = window.scrollY || document.documentElement.scrollTop;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isPointerDown) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+
+                if (!hasMoved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+                    hasMoved = true;
+                    isDraggingScroll = true;
+                    container.classList.add('is-grabbing');
+                    hideTooltip();
+                }
+
+                if (hasMoved) {
+                    e.preventDefault();
+                    container.scrollLeft = startScrollLeft - dx;
+                    window.scrollTo({
+                        top: startWindowScrollY - dy,
+                        behavior: 'instant'
+                    });
+                }
+            });
+
+            const endDrag = () => {
+                if (!isPointerDown) return;
+                isPointerDown = false;
+                container.classList.remove('is-grabbing');
+                if (hasMoved) {
+                    setTimeout(() => { isDraggingScroll = false; }, 50);
+                } else {
+                    isDraggingScroll = false;
+                }
+            };
+
+            window.addEventListener('mouseup', endDrag);
+            window.addEventListener('blur', endDrag);
+        }
+
+        /**
+         * 日付入力欄のmin/maxとラベルを対象年度に同期
+         */
+        function syncDateInputBounds() {
+            const y = state.options.targetYear;
+            const minDate = `${y}-01-01`;
+            const maxDate = `${y}-03-31`;
+            ['inputAppDate', 'inputExamDate', 'inputResultDate', 'inputProcDate', 'kyoteTabDay1', 'kyoteTabDay2', 'kyoteModalDay1', 'kyoteModalDay2'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.min = minDate;
+                    el.max = maxDate;
+                }
+            });
+            document.getElementById('formDateRangeLabel').textContent = `入試日程（${y}年1月〜3月）`;
+            document.getElementById('headerYearBadge').textContent = `${y}年度`;
+
+            const wk = getKyoteWeekend(y);
+            const m1 = Number(wk.day1.split('-')[1]), d1 = Number(wk.day1.split('-')[2]);
+            const d2 = Number(wk.day2.split('-')[2]);
+            const presetLabel = `${y}年本番想定 (${m1}/${d1}・${d2}) を入力`;
+            const btnTab = document.getElementById('kyotePresetBtnTab');
+            const btnModal = document.getElementById('kyotePresetBtnModal');
+            if (btnTab) btnTab.textContent = presetLabel;
+            if (btnModal) btnModal.textContent = presetLabel;
+
+            const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+            const febOpt = document.querySelector('#periodSelect option[value="feb"]');
+            if (febOpt) febOpt.textContent = `2月 (2/1〜2/${isLeap ? 29 : 28})`;
+        }
+
+        function getActiveDeviationRows() {
+            const maxVal = parseFloat(state.options.devMax) || 70;
+            const minVal = parseFloat(state.options.devMin) || 40;
+            const rows = ALL_DEVIATIONS.filter(d => {
+                const v = parseFloat(d);
+                return v <= maxVal && v >= minVal;
+            });
+            return rows.length > 0 ? rows : ['70', '65', '60', '55', '50', '45', '40'];
+        }
+
+        function isKyoteDate(iso) {
+            return Boolean(iso && (state.kyote.day1 === iso || state.kyote.day2 === iso));
+        }
+
+        /**
+         * 表示する日付配列を生成（対象年度の曜日・うるう年・祝日を自動計算）
+         */
+        function getDateRange(periodOverride = null) {
+            const y = state.options.targetYear;
+            const p = periodOverride || state.period;
+            const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+
+            let startStr = `${y}-01-15`;
+            let endStr = `${y}-03-20`;
+
+            if (p === 'jan') {
+                startStr = `${y}-01-15`;
+                endStr = `${y}-01-31`;
+            } else if (p === 'feb') {
+                startStr = `${y}-02-01`;
+                endStr = `${y}-02-${isLeap ? '29' : '28'}`;
+            } else if (p === 'mar') {
+                startStr = `${y}-03-01`;
+                endStr = `${y}-03-20`;
+            }
+
+            const holidays = getHolidaysForYear(y);
+            const dates = [];
+            const cur = parseDate(startStr);
+            const end = parseDate(endStr);
+            const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+
+            while (cur <= end) {
+                const iso = formatDateISO(cur);
+                const dow = cur.getDay();
+                const holiday = holidays[iso] || null;
+                dates.push({
+                    iso,
+                    year: cur.getFullYear(),
+                    month: cur.getMonth() + 1,
+                    day: cur.getDate(),
+                    dow,
+                    dowLabel: weekdays[dow],
+                    isSat: dow === 6,
+                    isSunOrHol: dow === 0 || Boolean(holiday),
+                    holiday
+                });
+                cur.setDate(cur.getDate() + 1);
+            }
+            return dates;
+        }
+
+        /**
+         * 全体再描画
+         */
+        function renderAll() {
+            const dates = getDateRange();
+            const examSchoolsByDate = {};
+            state.schools.forEach((s, idx) => {
+                if (s.examDate) {
+                    if (!examSchoolsByDate[s.examDate]) examSchoolsByDate[s.examDate] = [];
+                    examSchoolsByDate[s.examDate].push(`${toCircledNumber(idx + 1)}${s.univ}`);
+                }
+            });
+
+            // 印刷用ヘッダー更新
+            const now = new Date();
+            document.getElementById('printMainTitle').textContent = `${state.options.targetYear}年度 大学受験計画表（スケジュール表・志望校ランク表）`;
+            const userEl = document.getElementById('printUserName');
+            if (state.options.headerTitle.trim()) {
+                userEl.textContent = state.options.headerTitle.trim();
+                userEl.classList.remove('hidden');
+            } else {
+                userEl.classList.add('hidden');
+            }
+            document.getElementById('printDateLabel').textContent = `出力日: ${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+
+            // 統計サマリー
+            const conflictDays = Object.values(examSchoolsByDate).filter(arr => arr.length >= 2).length;
+            const kyoteDays = [state.kyote.day1, state.kyote.day2].filter(Boolean);
+            const kyoteSummary = kyoteDays.length > 0
+                ? ` ／ <span class="text-emerald-700">共テ: ${kyoteDays.map(d => `${Number(d.split('-')[1])}/${Number(d.split('-')[2])}`).join('・')}</span>`
+                : '';
+
+            document.getElementById('summaryStats').innerHTML =
+                `登録: <span class="text-indigo-600">${state.schools.length}校</span>` +
+                (conflictDays > 0
+                    ? ` ／ <span class="text-rose-600">試験日重複: ${conflictDays}日</span>`
+                    : ` ／ <span class="text-emerald-600">重複なし</span>`) +
+                kyoteSummary;
+
+            // 凡例の表示・非表示を反映
+            const showLegend = state.options.showLegend !== false;
+            const schedLegend = document.getElementById('scheduleLegend');
+            const rankLegend = document.getElementById('rankLegend');
+            if (schedLegend) schedLegend.classList.toggle('hidden', !showLegend);
+            if (rankLegend) rankLegend.classList.toggle('hidden', !showLegend);
+
+            renderScheduleTable(dates, examSchoolsByDate);
+            renderRankTable(dates, examSchoolsByDate);
+            renderEditList();
+            syncKyoteTabForm();
+        }
+
+        function buildColGroupHtml(dates) {
+            let html = `<colgroup><col style="width: var(--left-col-w);">`;
+            dates.forEach(() => { html += `<col style="width: var(--day-col-w);">`; });
+            html += `</colgroup>`;
+            return html;
+        }
+
+        function buildDateTheadHtml(dates, examSchoolsByDate, leftTopTitle) {
+            const showWeekday = state.options.showWeekday !== false;
+            const showWeekend = state.options.showWeekendHighlight !== false;
+            const monthGroups = [];
+            dates.forEach(d => {
+                const last = monthGroups[monthGroups.length - 1];
+                if (last && last.month === d.month && last.year === d.year) {
+                    last.count++;
+                } else {
+                    monthGroups.push({ year: d.year, month: d.month, count: 1 });
+                }
+            });
+
+            let html = '<thead>';
+
+            // 1行目: 左端固定見出し（曜日表示ONならrowspan="3"、OFFならrowspan="2"）＋ 月ヘッダー
+            html += `<tr>`;
+            html += `<th rowspan="${showWeekday ? 3 : 2}" class="sticky-col-header px-2 md:px-3 py-1.5 text-left text-[11px] md:text-xs font-bold text-slate-700 align-middle">${escapeHtml(leftTopTitle)}</th>`;
+            monthGroups.forEach(g => {
+                html += `<th colspan="${g.count}" class="bg-slate-100 text-slate-700 text-center py-0.5 text-[11px] font-bold">${g.month}月</th>`;
+            });
+            html += `</tr>`;
+
+            // 2行目: 日付＋重複バッジ・共テバッジ
+            html += `<tr>`;
+            dates.forEach(d => {
+                const conflictList = examSchoolsByDate[d.iso] || [];
+                const isConflict = conflictList.length >= 2;
+                const isKyote = isKyoteDate(d.iso);
+                const bg = isConflict
+                    ? 'bg-rose-100 text-rose-800'
+                    : isKyote
+                        ? 'kyote-header-bg'
+                        : (showWeekend && d.isSunOrHol)
+                            ? 'bg-rose-50/70 text-rose-600'
+                            : (showWeekend && d.isSat)
+                                ? 'bg-blue-50/70 text-blue-600'
+                                : 'bg-white text-slate-700';
+
+                const conflictTipTitle = `⚠️ 試験日重複 (${d.month}/${d.day})`;
+                const conflictTipDesc = conflictList.join(' / ');
+
+                html += `
+                    <th class="${bg} text-center py-0.5 px-0 text-[11px] font-bold leading-tight relative"
+                        ${isConflict ? `data-conflict-tip="true" onclick="showTooltip(event, '${escapeAttr(conflictTipTitle)}', '${escapeAttr(conflictTipDesc)}')" onmouseenter="showTooltip(event, '${escapeAttr(conflictTipTitle)}', '${escapeAttr(conflictTipDesc)}')" onmouseleave="hideTooltip()"` : `title="${isKyote ? '共通テスト' : (d.holiday ? d.holiday : d.iso)}"`}>
+                        ${isConflict ? `<div class="conflict-badge-mark mx-auto mb-0.5 w-3.5 h-3.5 rounded-full bg-rose-600 text-white text-[8px] flex items-center justify-center font-bold cursor-pointer">重</div>` : ''}
+                        ${isKyote ? `<div class="mx-auto mb-0.5 px-0.5 rounded bg-emerald-600 text-white text-[8px] leading-tight inline-block font-bold">共テ</div>` : ''}
+                        <div class="day-num-text">${d.day}</div>
+                    </th>
+                `;
+            });
+            html += `</tr>`;
+
+            // 3行目: 曜日（表示設定ON時のみ描画）
+            if (showWeekday) {
+                html += `<tr>`;
+                dates.forEach(d => {
+                    const isKyote = isKyoteDate(d.iso);
+                    const bg = isKyote
+                        ? 'kyote-header-bg'
+                        : (showWeekend && d.isSunOrHol)
+                            ? 'bg-rose-50/70 text-rose-500'
+                            : (showWeekend && d.isSat)
+                                ? 'bg-blue-50/70 text-blue-500'
+                                : 'bg-slate-50/60 text-slate-500';
+                    html += `<th class="${bg} text-center py-0.5 text-[10px] font-medium day-dow-text">${d.dowLabel}</th>`;
+                });
+                html += `</tr>`;
+            }
+
+            html += '</thead>';
+            return html;
+        }
+
+        /**
+         * ① スケジュール表（ガントチャート）描画
+         */
+        function renderScheduleTable(dates, examSchoolsByDate) {
+            const table = document.getElementById('scheduleTable');
+            let html = buildColGroupHtml(dates);
+            html += buildDateTheadHtml(dates, examSchoolsByDate, '志望校');
+            html += '<tbody>';
+
+            if (state.schools.length === 0) {
+                html += `
+                    <tr>
+                        <td class="sticky-col px-2 py-6 text-center text-slate-400 text-xs">未登録</td>
+                        <td colspan="${dates.length}" class="px-4 py-6 text-left text-slate-400 text-xs">
+                            右上の「＋追加」ボタンから志望校を登録してください。
+                        </td>
+                    </tr>
+                `;
+            } else {
+                const showSchoolDev = state.options.showSchoolDeviation !== false;
+                const showWeekend = state.options.showWeekendHighlight !== false;
+                const showLineAppToExam = Boolean(state.options.showLineAppToExam);
+                const showLineExamToResult = state.options.showLineExamToResult !== false;
+                const showLineResultToProc = state.options.showLineResultToProc !== false;
+
+                state.schools.forEach((school, idx) => {
+                    const numLabel = toCircledNumber(idx + 1);
+                    const lvl = LEVEL_INFO[school.level] || LEVEL_INFO.other;
+                    const fullName = school.faculty ? `${school.univ} ${school.faculty}` : school.univ;
+
+                    const hasAppToExam = showLineAppToExam && school.applicationDate && school.examDate && school.applicationDate < school.examDate;
+                    const hasExamToRes = showLineExamToResult && school.examDate && school.resultDate && school.examDate < school.resultDate;
+                    const hasResToProc = showLineResultToProc && school.resultDate && school.procedureDate && school.resultDate < school.procedureDate;
+
+                    html += `<tr class="hover:bg-slate-50/80 transition-colors group">`;
+
+                    html += `
+                        <td class="sticky-col px-1.5 md:px-2.5 py-1 align-middle cursor-pointer" onclick="if(!isDraggingScroll) openFormModal('${school.id}')">
+                            <div class="flex items-center justify-between gap-1">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-0.5 md:gap-1 leading-tight">
+                                        <span class="font-bold text-slate-700 text-[11px] md:text-xs shrink-0">${numLabel}</span>
+                                        <span class="font-bold text-slate-900 text-[11px] md:text-xs truncate">${escapeHtml(school.univ)}</span>
+                                        ${school.faculty ? `<span class="hidden md:inline text-[11px] text-slate-600 truncate">${escapeHtml(school.faculty)}</span>` : ''}
+                                    </div>
+                                    <div class="flex items-center gap-1 mt-0.5 leading-none">
+                                        <span class="text-[10px] font-bold ${lvl.colorClass} shrink-0">${lvl.symbol}</span>
+                                        ${school.method ? `<span class="text-[9px] md:text-[10px] text-slate-600 truncate">${escapeHtml(school.method)}</span>` : ''}
+                                        ${showSchoolDev ? `<span class="text-[9px] md:text-[10px] text-slate-400 shrink-0">偏${school.deviation}</span>` : ''}
+                                    </div>
+                                </div>
+                                <div class="hidden md:flex flex-col gap-0.5 shrink-0 no-print opacity-60 group-hover:opacity-100" onclick="event.stopPropagation()">
+                                    <div class="flex items-center gap-0.5">
+                                        <button onclick="moveSchool(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-0.5 rounded hover:bg-slate-200 text-slate-500 disabled:opacity-25" title="上へ">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"></path></svg>
+                                        </button>
+                                        <button onclick="moveSchool(${idx}, 1)" ${idx === state.schools.length - 1 ? 'disabled' : ''} class="p-0.5 rounded hover:bg-slate-200 text-slate-500 disabled:opacity-25" title="下へ">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    `;
+
+                    dates.forEach(d => {
+                        const conflictList = examSchoolsByDate[d.iso] || [];
+                        const isExamConflict = school.examDate === d.iso && conflictList.length >= 2;
+                        const isKyote = isKyoteDate(d.iso);
+                        const bg = isExamConflict
+                            ? 'conflict-cell-mark bg-rose-100/90 ring-2 ring-inset ring-rose-500'
+                            : isKyote
+                                ? 'kyote-col-bg'
+                                : (showWeekend && d.isSunOrHol)
+                                    ? 'bg-rose-50/40'
+                                    : (showWeekend && d.isSat)
+                                        ? 'bg-blue-50/40'
+                                        : '';
+
+                        let linesHtml = '';
+                        if (hasAppToExam) {
+                            if (d.iso === school.applicationDate) {
+                                linesHtml += `<div class="gantt-line-app" style="left: 50%; right: 0;"></div>`;
+                            } else if (d.iso === school.examDate) {
+                                linesHtml += `<div class="gantt-line-app" style="left: 0; right: 50%;"></div>`;
+                                linesHtml += `<div class="gantt-arrow-head-app"></div>`;
+                            } else if (d.iso > school.applicationDate && d.iso < school.examDate) {
+                                linesHtml += `<div class="gantt-line-app" style="left: 0; right: 0;"></div>`;
+                            }
+                        }
+
+                        if (hasExamToRes) {
+                            if (d.iso === school.examDate) {
+                                linesHtml += `<div class="gantt-line-exam" style="left: 50%; right: 0;"></div>`;
+                            } else if (d.iso === school.resultDate) {
+                                linesHtml += `<div class="gantt-line-exam" style="left: 0; right: 50%;"></div>`;
+                            } else if (d.iso > school.examDate && d.iso < school.resultDate) {
+                                linesHtml += `<div class="gantt-line-exam" style="left: 0; right: 0;"></div>`;
+                            }
+                        }
+
+                        if (hasResToProc) {
+                            if (d.iso === school.resultDate) {
+                                linesHtml += `<div class="gantt-line-proc" style="left: 50%; right: 0;"></div>`;
+                            } else if (d.iso === school.procedureDate) {
+                                linesHtml += `<div class="gantt-line-proc" style="left: 0; right: 50%;"></div>`;
+                                linesHtml += `<div class="gantt-arrow-head"></div>`;
+                            } else if (d.iso > school.resultDate && d.iso < school.procedureDate) {
+                                linesHtml += `<div class="gantt-line-proc" style="left: 0; right: 0;"></div>`;
+                            }
+                        }
+
+                        const symbols = [];
+                        if (school.applicationDate === d.iso) {
+                            symbols.push({ char: '▽', cls: 'text-orange-500 text-xs sm:text-sm', type: '出願締切' });
+                        }
+                        if (school.examDate === d.iso) {
+                            symbols.push({
+                                char: '□',
+                                cls: isExamConflict
+                                    ? 'conflict-badge-mark text-white bg-rose-600 text-sm sm:text-[15px] font-extrabold rounded px-0.5 shadow-xs ring-1 ring-rose-700'
+                                    : 'text-rose-600 text-sm sm:text-[15px] bg-white/90',
+                                type: isExamConflict ? '⚠️受験日重複' : '受験日'
+                            });
+                        }
+                        if (school.resultDate === d.iso) {
+                            symbols.push({
+                                char: school.isKyoteResult ? '●' : '○',
+                                cls: school.isKyoteResult ? 'text-indigo-900 text-xs sm:text-sm' : 'text-blue-600 text-xs sm:text-sm bg-white/90 rounded-full',
+                                type: school.isKyoteResult ? '共テ利用発表' : '合格発表'
+                            });
+                        }
+                        if (school.procedureDate === d.iso) {
+                            symbols.push({ char: '△', cls: 'text-emerald-600 text-xs sm:text-sm bg-white/90', type: '入学手続締切' });
+                        }
+
+                        let symbolsHtml = '';
+                        if (symbols.length > 0) {
+                            const tipTitle = `${numLabel} ${fullName}`;
+                            const tipDesc = symbols.map(s => `${s.char}${s.type}`).join(' / ') + ` (${d.month}/${d.day})`;
+                            symbolsHtml = `<div class="inline-flex items-center justify-center relative z-10 cursor-pointer"
+                                onclick="if(!isDraggingScroll) openFormModal('${school.id}')"
+                                onmouseenter="showTooltip(event, '${escapeAttr(tipTitle)}', '${escapeAttr(tipDesc)}')"
+                                onmouseleave="hideTooltip()">`;
+                            symbols.forEach(s => {
+                                symbolsHtml += `<span class="gantt-symbol ${s.cls}">${s.char}</span>`;
+                            });
+                            symbolsHtml += `</div>`;
+                        }
+
+                        html += `<td class="gantt-cell ${bg}">${linesHtml}${symbolsHtml}</td>`;
+                    });
+
+                    html += `</tr>`;
+                });
+            }
+
+            html += '</tbody>';
+            table.innerHTML = html;
+        }
+
+        /**
+         * ② 志望校ランク表（偏差値 × 日付マトリクス）描画
+         */
+        function renderRankTable(dates, examSchoolsByDate) {
+            const table = document.getElementById('rankTable');
+            const devRows = getActiveDeviationRows();
+            let html = buildColGroupHtml(dates);
+            html += buildDateTheadHtml(dates, examSchoolsByDate, '偏差値');
+            html += '<tbody>';
+
+            const plotMap = {};
+            state.schools.forEach((school, idx) => {
+                if (!school.examDate) return;
+                if (!devRows.includes(school.deviation)) return;
+                const key = `${school.deviation}_${school.examDate}`;
+                if (!plotMap[key]) plotMap[key] = [];
+                plotMap[key].push({ school, num: idx + 1 });
+            });
+
+            const showRankConflict = Boolean(state.options.showRankConflict);
+            const showWeekend = state.options.showWeekendHighlight !== false;
+
+            devRows.forEach((dev, rowIdx) => {
+                const isMajor = Number(dev) % 5 === 0;
+                const rowBg = isMajor ? 'bg-slate-50/40' : 'bg-white';
+
+                html += `<tr class="${rowBg}">`;
+                html += `
+                    <td class="sticky-col px-2 md:px-3 py-0 text-right font-mono ${isMajor ? 'font-bold text-slate-800 bg-slate-50' : 'font-medium text-slate-500'} text-[11px] md:text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] text-slate-400 font-sans">${rowIdx === 0 ? '難' : rowIdx === devRows.length - 1 ? '易' : ''}</span>
+                            <span>${dev}</span>
+                        </div>
+                    </td>
+                `;
+
+                dates.forEach(d => {
+                    const conflictList = examSchoolsByDate[d.iso] || [];
+                    const isDateConflict = showRankConflict && conflictList.length >= 2;
+                    const items = plotMap[`${dev}_${d.iso}`] || [];
+                    const isCellConflict = isDateConflict && items.length > 0;
+                    const isKyote = isKyoteDate(d.iso);
+
+                    const bg = isCellConflict
+                        ? 'conflict-cell-mark bg-rose-100/90 ring-2 ring-inset ring-rose-500'
+                        : isDateConflict
+                            ? 'bg-rose-50/50'
+                            : isKyote
+                                ? 'kyote-col-bg'
+                                : (showWeekend && d.isSunOrHol)
+                                    ? 'bg-rose-50/40'
+                                    : (showWeekend && d.isSat)
+                                        ? 'bg-blue-50/40'
+                                        : '';
+
+                    let cellContent = '';
+                    if (items.length > 0) {
+                        cellContent = `<div class="flex flex-wrap items-center justify-center gap-0.5">`;
+                        items.forEach(item => {
+                            const lvl = LEVEL_INFO[item.school.level] || LEVEL_INFO.other;
+                            const numLabel = toCircledNumber(item.num);
+                            const fullName = item.school.faculty ? `${item.school.univ} ${item.school.faculty}` : item.school.univ;
+                            const tipTitle = isCellConflict ? `⚠️ 重複: ${numLabel} ${fullName}` : `${numLabel} ${fullName}`;
+                            const tipDesc = `${lvl.symbol}${lvl.label} ／ 偏差値${item.school.deviation} ／ 試験 ${d.month}/${d.day}` + (isCellConflict ? `（他校と重複）` : '');
+
+                            const badgeStyle = isCellConflict
+                                ? 'conflict-badge-mark bg-rose-600 text-white border-rose-700 shadow-xs'
+                                : `${lvl.bgClass} ${lvl.colorClass}`;
+
+                            cellContent += `
+                                <button type="button"
+                                    onclick="if(!isDraggingScroll) openFormModal('${item.school.id}')"
+                                    onmouseenter="showTooltip(event, '${escapeAttr(tipTitle)}', '${escapeAttr(tipDesc)}')"
+                                    onmouseleave="hideTooltip()"
+                                    class="rank-badge inline-flex items-center justify-center px-0.5 rounded border text-[9px] md:text-[10px] font-bold leading-tight ${badgeStyle}">
+                                    ${lvl.symbol}${numLabel}
+                                </button>
+                            `;
+                        });
+                        cellContent += `</div>`;
+                    }
+
+                    html += `<td class="rank-cell ${bg}">${cellContent}</td>`;
+                });
+
+                html += `</tr>`;
+            });
+
+            html += '</tbody>';
+            table.innerHTML = html;
+        }
+
+        /**
+         * ③ 編集リスト（カード一覧）描画
+         */
+        function renderEditList() {
+            const container = document.getElementById('editListSection');
+            if (state.schools.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-xs">
+                        志望校が登録されていません。<br>右上の「＋追加」ボタンから登録してください。
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            state.schools.forEach((s, idx) => {
+                const numLabel = toCircledNumber(idx + 1);
+                const lvl = LEVEL_INFO[s.level] || LEVEL_INFO.other;
+                const fmt = (iso) => iso ? `${Number(iso.split('-')[1])}/${Number(iso.split('-')[2])}` : '-';
+
+                html += `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-bold text-slate-800 text-sm">${numLabel} ${escapeHtml(s.univ)}</span>
+                                    ${s.faculty ? `<span class="text-xs text-slate-600">${escapeHtml(s.faculty)}</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-1.5 mt-1">
+                                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${lvl.bgClass} ${lvl.colorClass}">${lvl.symbol} ${lvl.label}</span>
+                                    ${s.method ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">${escapeHtml(s.method)}</span>` : ''}
+                                    <span class="text-[11px] font-semibold text-slate-500">偏差値 ${s.deviation}</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSchool(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg border border-slate-200 text-slate-600 disabled:opacity-30" aria-label="上へ">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"></path></svg>
+                                </button>
+                                <button onclick="moveSchool(${idx}, 1)" ${idx === state.schools.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg border border-slate-200 text-slate-600 disabled:opacity-30" aria-label="下へ">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                                </button>
+                                <button onclick="openFormModal('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">編集</button>
+                                <button onclick="confirmDeleteSchool('${s.id}', '${escapeAttr(s.univ)}')" class="p-1.5 rounded-lg bg-rose-50 text-rose-600" aria-label="削除">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-100 text-center">
+                            <div class="bg-slate-50 rounded-lg py-1 px-1"><div class="text-[9px] text-orange-600 font-bold">▽出願</div><div class="text-xs font-bold text-slate-700">${fmt(s.applicationDate)}</div></div>
+                            <div class="bg-rose-50/60 rounded-lg py-1 px-1"><div class="text-[9px] text-rose-600 font-bold">□受験</div><div class="text-xs font-bold text-rose-700">${fmt(s.examDate)}</div></div>
+                            <div class="bg-blue-50/50 rounded-lg py-1 px-1"><div class="text-[9px] ${s.isKyoteResult ? 'text-indigo-900' : 'text-blue-600'} font-bold">${s.isKyoteResult ? '●共テ発表' : '○発表'}</div><div class="text-xs font-bold text-slate-700">${fmt(s.resultDate)}</div></div>
+                            <div class="bg-emerald-50/50 rounded-lg py-1 px-1"><div class="text-[9px] text-emerald-600 font-bold">△手続</div><div class="text-xs font-bold text-slate-700">${fmt(s.procedureDate)}</div></div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        /**
+         * 期間切替・表示モード切替・ズーム切替・並び替え
+         */
+        function changePeriod(p) {
+            state.period = p;
+            const sel = document.getElementById('periodSelect');
+            if (sel && sel.value !== p) sel.value = p;
+            renderAll();
+        }
+
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            applyViewModeUI();
+        }
+
+        function applyViewModeUI() {
+            const modes = ['linked', 'schedule', 'rank', 'list', 'kyote'];
+            modes.forEach(m => {
+                const btn = document.getElementById(`tab-${m}`);
+                if (!btn) return;
+                if (m === state.viewMode) {
+                    btn.className = 'px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap bg-white text-indigo-700 shadow-xs';
+                } else {
+                    btn.className = 'px-2 sm:px-3 py-1 rounded-md transition-all whitespace-nowrap text-slate-600 hover:text-slate-900';
+                }
+            });
+
+            const printable = document.getElementById('printableArea');
+            const schedSec = document.getElementById('scheduleSection');
+            const rankSec = document.getElementById('rankSection');
+            const listSec = document.getElementById('editListSection');
+            const kyoteSec = document.getElementById('kyoteSection');
+            const zoomCtrl = document.getElementById('zoomControls');
+
+            if (state.viewMode === 'list') {
+                printable.classList.add('hidden');
+                listSec.classList.remove('hidden');
+                kyoteSec.classList.add('hidden');
+                zoomCtrl.classList.add('hidden');
+            } else if (state.viewMode === 'kyote') {
+                printable.classList.add('hidden');
+                listSec.classList.add('hidden');
+                kyoteSec.classList.remove('hidden');
+                zoomCtrl.classList.add('hidden');
+                syncKyoteTabForm();
+            } else {
+                printable.classList.remove('hidden');
+                listSec.classList.add('hidden');
+                kyoteSec.classList.add('hidden');
+                zoomCtrl.classList.remove('hidden');
+
+                schedSec.classList.toggle('hidden', state.viewMode === 'rank');
+                rankSec.classList.toggle('hidden', state.viewMode === 'schedule');
+            }
+        }
+
+        function setZoom(z) {
+            if (!ZOOM_WIDTHS[z]) return;
+            state.zoom = z;
+            applyZoomUI();
+        }
+
+        function applyZoomUI() {
+            const widthPx = ZOOM_WIDTHS[state.zoom] || ZOOM_WIDTHS.wide;
+            document.documentElement.style.setProperty('--day-col-w', `${widthPx}px`);
+
+            const wrapper = document.getElementById('tablesWrapper');
+            if (wrapper) {
+                wrapper.classList.toggle('zoom-narrow', state.zoom === 'narrow');
+            }
+
+            ['wide', 'medium', 'narrow'].forEach(z => {
+                const btn = document.getElementById(`zoom-${z}`);
+                if (!btn) return;
+                if (z === state.zoom) {
+                    btn.className = 'px-2 py-0.5 rounded-md transition-all bg-indigo-600 text-white shadow-xs';
+                } else {
+                    btn.className = 'px-2 py-0.5 rounded-md transition-all text-slate-600 hover:bg-slate-100';
+                }
+            });
+        }
+
+        function moveSchool(idx, delta) {
+            const target = idx + delta;
+            if (target < 0 || target >= state.schools.length) return;
+            const tmp = state.schools[idx];
+            state.schools[idx] = state.schools[target];
+            state.schools[target] = tmp;
+            saveAll();
+            renderAll();
+        }
+
+        /**
+         * オプションモーダル制御（3×3ランチャー ＆ 詳細画面切替）
+         */
+        const OPTION_META = {
+            png:      { title: '画像出力',        color: '#c272f2' },
+            year:     { title: '対象入試年度',    color: '#7594f0' },
+            range:    { title: '偏差値レンジ',    color: '#f6c458' },
+            alert:    { title: 'アラート表示',    color: '#f288ac' },
+            print:    { title: '印刷・PDF出力',   color: '#8e7b68' },
+            sample:   { title: 'サンプル読込',    color: '#e2d454' },
+            transfer: { title: 'データ保存・引継', color: '#60cfa9' },
+            display:  { title: '表示設定',        color: '#76c470' },
+            reset:    { title: 'データ初期化',    color: '#e06d62' }
+        };
+
+        function updateOptionBadges() {
+            const bYear = document.getElementById('badge-year');
+            if (bYear) bYear.textContent = String(state.options.targetYear);
+
+            const bRange = document.getElementById('badge-range');
+            if (bRange) bRange.classList.toggle('hidden', state.options.devMax === '70' && state.options.devMin === '40');
+
+            const bPrint = document.getElementById('badge-print');
+            if (bPrint) {
+                const hasName = Boolean((state.options.headerTitle || '').trim());
+                if (state.options.bwMode) {
+                    bPrint.textContent = '白黒';
+                    bPrint.className = 'absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-slate-900 text-white text-[9px] font-bold shadow-sm';
+                } else if (hasName) {
+                    bPrint.textContent = '';
+                    bPrint.className = 'absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-600 border-2 border-[#fdfaf3] shadow-xs';
+                } else {
+                    bPrint.className = 'hidden';
+                }
+            }
+
+            const bDisplay = document.getElementById('badge-display');
+            if (bDisplay) {
+                const isCustomDisplay =
+                    state.options.showWeekday === false ||
+                    state.options.showSchoolDeviation === false ||
+                    state.options.showLegend === false ||
+                    state.options.showWeekendHighlight === false ||
+                    state.options.showLineAppToExam === true ||
+                    state.options.showLineExamToResult === false ||
+                    state.options.showLineResultToProc === false;
+                bDisplay.classList.toggle('hidden', !isCustomDisplay);
+            }
+
+            const bAlert = document.getElementById('badge-alert');
+            if (bAlert) {
+                bAlert.textContent = state.options.showRankConflict ? 'ON' : 'OFF';
+                bAlert.className = state.options.showRankConflict
+                    ? 'absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-bold shadow-sm'
+                    : 'absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-slate-400 text-white text-[9px] font-bold shadow-sm';
+            }
+        }
+
+        function openOptionsModal() {
+            document.getElementById('optTargetYear').value = String(state.options.targetYear);
+            document.getElementById('optRankConflictAlert').checked = Boolean(state.options.showRankConflict);
+            document.getElementById('optDevMax').value = state.options.devMax;
+            document.getElementById('optDevMin').value = state.options.devMin;
+            document.getElementById('optHeaderTitle').value = state.options.headerTitle || '';
+            document.getElementById('optBwMode').checked = Boolean(state.options.bwMode);
+            document.getElementById('optShowWeekday').checked = state.options.showWeekday !== false;
+            document.getElementById('optShowSchoolDeviation').checked = state.options.showSchoolDeviation !== false;
+            document.getElementById('optShowLegend').checked = state.options.showLegend !== false;
+            document.getElementById('optShowWeekendHighlight').checked = state.options.showWeekendHighlight !== false;
+            document.getElementById('optShowLineAppToExam').checked = Boolean(state.options.showLineAppToExam);
+            document.getElementById('optShowLineExamToResult').checked = state.options.showLineExamToResult !== false;
+            document.getElementById('optShowLineResultToProc').checked = state.options.showLineResultToProc !== false;
+            document.getElementById('restoreCodeInput').value = '';
+
+            const pdfBox = document.getElementById('pdfReadyBox');
+            if (pdfBox) pdfBox.classList.add('hidden');
+
+            updateOptionBadges();
+            backToOptionsHome();
+
+            const modal = document.getElementById('optionsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function showOptionDetail(key) {
+            const meta = OPTION_META[key];
+            if (!meta) return;
+
+            document.getElementById('optionsHomeView').classList.add('hidden');
+            document.getElementById('optionsDetailView').classList.remove('hidden');
+
+            document.getElementById('detailHeaderTitle').textContent = meta.title;
+            const iconBox = document.getElementById('detailHeaderIcon');
+            iconBox.style.backgroundColor = meta.color;
+            const tileBtn = document.querySelector(`button[onclick="showOptionDetail('${key}')"] svg`);
+            iconBox.innerHTML = tileBtn ? tileBtn.outerHTML.replace('w-9 h-9', 'w-4 h-4') : '';
+
+            document.querySelectorAll('.opt-detail-panel').forEach(p => p.classList.add('hidden'));
+            const targetPanel = document.getElementById(`optDetail-${key}`);
+            if (targetPanel) targetPanel.classList.remove('hidden');
+        }
+
+        function backToOptionsHome() {
+            updateOptionBadges();
+            document.getElementById('optionsDetailView').classList.add('hidden');
+            document.getElementById('optionsHomeView').classList.remove('hidden');
+        }
+
+        function closeOptionsModal() {
+            const modal = document.getElementById('optionsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleOptionChange() {
+            let maxVal = parseFloat(document.getElementById('optDevMax').value);
+            let minVal = parseFloat(document.getElementById('optDevMin').value);
+            if (minVal >= maxVal) {
+                minVal = maxVal - 5;
+                document.getElementById('optDevMin').value = String(minVal);
+            }
+            state.options.showRankConflict = document.getElementById('optRankConflictAlert').checked;
+            state.options.devMax = String(maxVal);
+            state.options.devMin = String(minVal);
+            state.options.headerTitle = document.getElementById('optHeaderTitle').value;
+            state.options.bwMode = document.getElementById('optBwMode').checked;
+            state.options.showWeekday = document.getElementById('optShowWeekday').checked;
+            state.options.showSchoolDeviation = document.getElementById('optShowSchoolDeviation').checked;
+            state.options.showLegend = document.getElementById('optShowLegend').checked;
+            state.options.showWeekendHighlight = document.getElementById('optShowWeekendHighlight').checked;
+            state.options.showLineAppToExam = document.getElementById('optShowLineAppToExam').checked;
+            state.options.showLineExamToResult = document.getElementById('optShowLineExamToResult').checked;
+            state.options.showLineResultToProc = document.getElementById('optShowLineResultToProc').checked;
+
+            const pdfBox = document.getElementById('pdfReadyBox');
+            if (pdfBox) pdfBox.classList.add('hidden');
+
+            applyBwModeUI();
+            updateOptionBadges();
+            saveAll();
+            renderAll();
+        }
+
+        /**
+         * 登録・編集モーダル制御
+         */
+        function openFormModal(editId = null) {
+            const modal = document.getElementById('formModal');
+            const title = document.getElementById('formModalTitle');
+            const form = document.getElementById('schoolForm');
+            const delBtn = document.getElementById('modalDeleteBtn');
+            const errEl = document.getElementById('formError');
+            const modeTabs = document.getElementById('modalModeTabs');
+
+            form.reset();
+            errEl.classList.add('hidden');
+            hideTooltip();
+            switchAddModalTab('school');
+
+            if (editId) {
+                const s = state.schools.find(x => x.id === editId);
+                if (!s) return;
+                title.textContent = '志望校を編集';
+                modeTabs.classList.add('hidden');
+                document.getElementById('editId').value = s.id;
+                document.getElementById('inputUniv').value = s.univ || '';
+                document.getElementById('inputFaculty').value = s.faculty || '';
+                document.getElementById('inputMethod').value = s.method || '';
+                const rad = document.querySelector(`input[name="level"][value="${s.level || 'other'}"]`);
+                if (rad) rad.checked = true;
+                document.getElementById('inputDeviation').value = s.deviation || '60';
+                document.getElementById('inputAppDate').value = s.applicationDate || '';
+                document.getElementById('inputExamDate').value = s.examDate || '';
+                document.getElementById('inputResultDate').value = s.resultDate || '';
+                document.getElementById('inputIsKyoteResult').checked = Boolean(s.isKyoteResult);
+                document.getElementById('inputProcDate').value = s.procedureDate || '';
+
+                delBtn.classList.remove('hidden');
+                delBtn.onclick = () => {
+                    closeFormModal();
+                    confirmDeleteSchool(s.id, s.univ);
+                };
+            } else {
+                title.textContent = '志望校を追加';
+                modeTabs.classList.remove('hidden');
+                document.getElementById('editId').value = '';
+                document.querySelector('input[name="level"][value="target"]').checked = true;
+                document.getElementById('inputDeviation').value = '60';
+                delBtn.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function switchAddModalTab(tab) {
+            const title = document.getElementById('formModalTitle');
+            const schoolForm = document.getElementById('schoolForm');
+            const kyoteForm = document.getElementById('modalKyoteForm');
+            const btnToSchool = document.getElementById('modalSwitchToSchool');
+            const btnToKyote = document.getElementById('modalSwitchToKyote');
+
+            if (tab === 'kyote') {
+                title.textContent = '共通テスト日程を追加';
+                schoolForm.classList.add('hidden');
+                kyoteForm.classList.remove('hidden');
+                btnToSchool.classList.remove('hidden');
+                btnToKyote.classList.add('hidden');
+                document.getElementById('kyoteModalDay1').value = state.kyote.day1 || '';
+                document.getElementById('kyoteModalDay2').value = state.kyote.day2 || '';
+            } else {
+                title.textContent = '志望校を追加';
+                schoolForm.classList.remove('hidden');
+                kyoteForm.classList.add('hidden');
+                btnToSchool.classList.add('hidden');
+                btnToKyote.classList.remove('hidden');
+            }
+        }
+
+        function closeFormModal() {
+            const modal = document.getElementById('formModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setMethod(text, isKyote) {
+            document.getElementById('inputMethod').value = text;
+            document.getElementById('inputIsKyoteResult').checked = Boolean(isKyote);
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const errEl = document.getElementById('formError');
+            errEl.classList.add('hidden');
+
+            const editId = document.getElementById('editId').value;
+            const univ = document.getElementById('inputUniv').value.trim();
+            const faculty = document.getElementById('inputFaculty').value.trim();
+            const method = document.getElementById('inputMethod').value.trim();
+            const level = document.querySelector('input[name="level"]:checked').value;
+            const deviation = document.getElementById('inputDeviation').value;
+            const applicationDate = document.getElementById('inputAppDate').value;
+            const examDate = document.getElementById('inputExamDate').value;
+            const resultDate = document.getElementById('inputResultDate').value;
+            const isKyoteResult = document.getElementById('inputIsKyoteResult').checked || method.includes('共テ');
+            const procedureDate = document.getElementById('inputProcDate').value;
+
+            if (!univ) {
+                errEl.textContent = '大学名を入力してください。';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (resultDate && procedureDate && procedureDate < resultDate) {
+                errEl.textContent = '入学手続締切日は、合格発表日以降の日付を指定してください。';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const record = {
+                id: editId || 'school-' + Date.now(),
+                univ, faculty, method, level, deviation,
+                applicationDate, examDate, resultDate, isKyoteResult, procedureDate
+            };
+
+            if (examDate) {
+                const conflicts = state.schools.filter(s => s.id !== editId && s.examDate === examDate);
+                if (conflicts.length > 0) {
+                    openConflictModal(record, editId, conflicts);
+                    return;
+                }
+            }
+            commitSchoolSave(record, editId);
+        }
+
+        function commitSchoolSave(record, editId) {
+            if (editId) {
+                const idx = state.schools.findIndex(s => s.id === editId);
+                if (idx !== -1) state.schools[idx] = record;
+                showToast('志望校を更新しました');
+            } else {
+                state.schools.push(record);
+                showToast('志望校を追加しました');
+            }
+            saveAll();
+            closeConflictModal();
+            closeFormModal();
+            renderAll();
+        }
+
+        function openConflictModal(record, editId, conflicts) {
+            const [, m, d] = record.examDate.split('-').map(Number);
+            document.getElementById('conflictDateText').textContent = `重複日：${m}月${d}日`;
+
+            document.getElementById('conflictSchoolList').innerHTML = conflicts.map(s => {
+                const lvl = LEVEL_INFO[s.level] || LEVEL_INFO.other;
+                const detail = [s.faculty, s.method].filter(Boolean).join(' ／ ');
+                return `
+                    <li class="flex items-center justify-between gap-2 bg-white px-2.5 py-2 rounded-lg border border-slate-200">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-900 truncate">${escapeHtml(s.univ)}</div>
+                            ${detail ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(detail)}</div>` : ''}
+                        </div>
+                        <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${lvl.bgClass} ${lvl.colorClass}">${lvl.symbol} ${lvl.label}</span>
+                    </li>
+                `;
+            }).join('');
+
+            document.getElementById('conflictSaveAnywayBtn').onclick = () => commitSchoolSave(record, editId);
+            const modal = document.getElementById('conflictModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConflictModal() {
+            const modal = document.getElementById('conflictModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        /**
+         * 共通テスト日程の同期・保存・クリア
+         */
+        function syncKyoteTabForm() {
+            const d1Input = document.getElementById('kyoteTabDay1');
+            const d2Input = document.getElementById('kyoteTabDay2');
+            const previewEl = document.getElementById('kyoteTabPreview');
+            const badgeEl = document.getElementById('kyoteTabBadge');
+            if (!d1Input || !d2Input || !previewEl) return;
+
+            d1Input.value = state.kyote.day1 || '';
+            d2Input.value = state.kyote.day2 || '';
+
+            const days = [state.kyote.day1, state.kyote.day2].filter(Boolean);
+            if (days.length === 0) {
+                previewEl.textContent = '未登録';
+                badgeEl.classList.add('hidden');
+            } else {
+                const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+                previewEl.textContent = days.map(iso => {
+                    const dt = parseDate(iso);
+                    return `${dt.getFullYear()}年${dt.getMonth() + 1}月${dt.getDate()}日(${weekdays[dt.getDay()]})`;
+                }).join(' ／ ');
+                badgeEl.classList.remove('hidden');
+            }
+        }
+
+        function presetKyoteTargetYear(source) {
+            const wk = getKyoteWeekend(state.options.targetYear);
+            if (source === 'modal') {
+                document.getElementById('kyoteModalDay1').value = wk.day1;
+                document.getElementById('kyoteModalDay2').value = wk.day2;
+            } else {
+                document.getElementById('kyoteTabDay1').value = wk.day1;
+                document.getElementById('kyoteTabDay2').value = wk.day2;
+            }
+        }
+
+        function handleKyoteSubmit(e, source) {
+            e.preventDefault();
+            const d1 = document.getElementById(source === 'modal' ? 'kyoteModalDay1' : 'kyoteTabDay1').value;
+            const d2 = document.getElementById(source === 'modal' ? 'kyoteModalDay2' : 'kyoteTabDay2').value;
+            state.kyote = { day1: d1 || '', day2: (d2 && d2 !== d1) ? d2 : '' };
+            saveAll();
+            renderAll();
+            if (source === 'modal') closeFormModal();
+            showToast('共通テスト日程を保存しました');
+        }
+
+        function clearKyoteDates(fromModal = false) {
+            state.kyote = { day1: '', day2: '' };
+            saveAll();
+            renderAll();
+            if (fromModal) closeFormModal();
+            showToast('共通テスト日程をクリアしました');
+        }
+
+        function applyBwModeUI() {
+            document.body.classList.toggle('bw-print-mode', Boolean(state.options.bwMode));
+        }
+
+        function shiftIsoYear(iso, newYear) {
+            if (!iso) return '';
+            const parts = iso.split('-');
+            if (parts.length !== 3) return iso;
+            let m = parts[1], d = parts[2];
+            const isLeap = (newYear % 4 === 0 && newYear % 100 !== 0) || (newYear % 400 === 0);
+            if (m === '02' && d === '29' && !isLeap) d = '28';
+            return `${newYear}-${m}-${d}`;
+        }
+
+        function handleYearChange(newYear) {
+            if (newYear === state.options.targetYear) return;
+            state.options.targetYear = newYear;
+            state.schools = state.schools.map(s => ({
+                ...s,
+                applicationDate: shiftIsoYear(s.applicationDate, newYear),
+                examDate: shiftIsoYear(s.examDate, newYear),
+                resultDate: shiftIsoYear(s.resultDate, newYear),
+                procedureDate: shiftIsoYear(s.procedureDate, newYear)
+            }));
+            state.kyote = {
+                day1: shiftIsoYear(state.kyote.day1, newYear),
+                day2: shiftIsoYear(state.kyote.day2, newYear)
+            };
+            syncDateInputBounds();
+            updateOptionBadges();
+            saveAll();
+            renderAll();
+            showToast(`${newYear}年度入試に切り替えました`);
+        }
+
+        function resetTargetYearAuto() {
+            const autoY = getAutoTargetYear();
+            document.getElementById('optTargetYear').value = String(autoY);
+            handleYearChange(autoY);
+        }
+
+        /**
+         * データ引き継ぎ（Unicode安全Base64URL）
+         */
+        function encodeStateToCode() {
+            const compact = {
+                v: 3,
+                s: state.schools,
+                k: state.kyote,
+                o: state.options
+            };
+            const jsonStr = JSON.stringify(compact);
+            const bytes = new TextEncoder().encode(jsonStr);
+            let bin = '';
+            bytes.forEach(b => { bin += String.fromCharCode(b); });
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function decodeCodeToState(rawCode) {
+            let code = (rawCode || '').trim();
+            if (code.includes('#data=')) {
+                code = code.split('#data=')[1].split('&')[0];
+            }
+            const base64 = code.replace(/-/g, '+').replace(/_/g, '/');
+            const pad = base64.length % 4 === 0 ? '' : '='.repeat(4 - (base64.length % 4));
+            const bin = atob(base64 + pad);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const jsonStr = new TextDecoder().decode(bytes);
+            const parsed = JSON.parse(jsonStr);
+            if (!parsed || !Array.isArray(parsed.s)) throw new Error('Invalid format');
+            return parsed;
+        }
+
+        function copyTextFallback(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) {}
+            ta.remove();
+            return ok;
+        }
+
+        function copyTextWithFallback(text, successMsg) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast(successMsg);
+                }).catch(() => {
+                    if (copyTextFallback(text)) showToast(successMsg);
+                    else showToast('コピーに失敗しました', 'error');
+                });
+            } else {
+                if (copyTextFallback(text)) showToast(successMsg);
+                else showToast('コピーに失敗しました', 'error');
+            }
+        }
+
+        function copyShareUrl() {
+            try {
+                const code = encodeStateToCode();
+                const baseUrl = window.location.href.split('#')[0];
+                const shareUrl = `${baseUrl}#data=${code}`;
+                copyTextWithFallback(shareUrl, '復元・共有用URLをコピーしました');
+            } catch (e) {
+                showToast('URL生成に失敗しました', 'error');
+            }
+        }
+
+        function copyTransferCode() {
+            try {
+                const code = encodeStateToCode();
+                copyTextWithFallback(code, '引き継ぎコードをコピーしました');
+            } catch (e) {
+                showToast('コード生成に失敗しました', 'error');
+            }
+        }
+
+        function applyDecodedData(parsed) {
+            state.schools = parsed.s || [];
+            state.kyote = parsed.k || { day1: '', day2: '' };
+            if (parsed.o) state.options = { ...state.options, ...parsed.o };
+            applyBwModeUI();
+            syncDateInputBounds();
+            saveAll();
+            renderAll();
+        }
+
+        function restoreFromInputCode() {
+            const val = document.getElementById('restoreCodeInput').value.trim();
+            if (!val) {
+                showToast('コードまたはURLを貼り付けてください', 'error');
+                return;
+            }
+            try {
+                const parsed = decodeCodeToState(val);
+                confirmAction(
+                    'データを復元しますか？',
+                    `現在のデータは上書きされ、${parsed.s.length}校の志望校データが復元されます。`,
+                    () => {
+                        applyDecodedData(parsed);
+                        closeOptionsModal();
+                        showToast('データを復元しました');
+                    }
+                );
+            } catch (e) {
+                showToast('コードの形式が正しくありません', 'error');
+            }
+        }
+
+        function checkUrlHashRestore() {
+            const hash = window.location.hash || '';
+            if (!hash.startsWith('#data=')) return;
+            try {
+                const parsed = decodeCodeToState(hash);
+                confirmAction(
+                    '共有URLからデータを復元しますか？',
+                    `URLに含まれる${parsed.s.length}校の受験計画データを読み込みます。（現在のデータは上書きされます）`,
+                    () => {
+                        applyDecodedData(parsed);
+                        history.replaceState(null, '', window.location.pathname + window.location.search);
+                        showToast('共有URLからデータを復元しました');
+                    }
+                );
+            } catch (e) {
+                console.warn('Hash decode skipped:', e);
+            }
+        }
+
+        /**
+         * 共通高解像度Canvas描画（PNG出力・PDF直接出力で共有）
+         */
+        function buildPlanCanvas() {
+            const dates = getDateRange();
+            const devRows = getActiveDeviationRows();
+            const bw = Boolean(state.options.bwMode);
+            const showRankConflict = Boolean(state.options.showRankConflict);
+            const showWeekday = state.options.showWeekday !== false;
+            const showSchoolDev = state.options.showSchoolDeviation !== false;
+            const showLegend = state.options.showLegend !== false;
+            const showWeekend = state.options.showWeekendHighlight !== false;
+            const showLineAppToExam = Boolean(state.options.showLineAppToExam);
+            const showLineExamToResult = state.options.showLineExamToResult !== false;
+            const showLineResultToProc = state.options.showLineResultToProc !== false;
+
+            const examCountByDate = {};
+            state.schools.forEach(s => {
+                if (s.examDate) examCountByDate[s.examDate] = (examCountByDate[s.examDate] || 0) + 1;
+            });
+
+            // レイアウト寸法（論理px、2倍スケールで高解像度出力）
+            const padX = 28;
+            const padY = 24;
+            const leftW = 210;
+            const dayW = 28;
+            const tableW = leftW + dates.length * dayW;
+            const totalW = tableW + padX * 2;
+
+            const titleH = state.options.headerTitle.trim() ? 58 : 40;
+            const secHeaderH = 26;
+            const theadH = showWeekday ? 62 : 44; // 月18 + 日26 (+ 曜18)
+            const schedRowH = 38;
+            const schedBodyH = Math.max(1, state.schools.length) * schedRowH;
+            const gapBetween = 24;
+            const rankRowH = 24;
+            const rankBodyH = devRows.length * rankRowH;
+
+            const totalH = padY + titleH + secHeaderH + theadH + schedBodyH + gapBetween + secHeaderH + theadH + rankBodyH + padY;
+
+            const dpr = 2;
+            const canvas = document.createElement('canvas');
+            canvas.width = totalW * dpr;
+            canvas.height = totalH * dpr;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            // 背景白
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, totalW, totalH);
+
+            // 斜線ハッチング補助（白黒最適化モード用）
+            const drawHatching = (x, y, w, h) => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(x, y, w, h);
+                ctx.clip();
+                ctx.fillStyle = '#e5e7eb';
+                ctx.fillRect(x, y, w, h);
+                ctx.strokeStyle = '#9ca3af';
+                ctx.lineWidth = 1;
+                for (let i = -h; i < w + h; i += 6) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + i, y);
+                    ctx.lineTo(x + i - h, y + h);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            };
+
+            const drawClippedText = (text, x, y, maxW, font, color, align = 'left') => {
+                ctx.save();
+                ctx.font = font;
+                ctx.fillStyle = color;
+                ctx.textAlign = align;
+                ctx.textBaseline = 'middle';
+                let s = String(text || '');
+                if (ctx.measureText(s).width > maxW) {
+                    while (s.length > 1 && ctx.measureText(s + '…').width > maxW) {
+                        s = s.slice(0, -1);
+                    }
+                    s += '…';
+                }
+                ctx.fillText(s, x, y);
+                ctx.restore();
+            };
+
+            // 1. タイトルヘッダー
+            let curY = padY;
+            ctx.font = 'bold 18px "Noto Sans JP", "Inter", sans-serif';
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`${state.options.targetYear}年度 大学受験計画表`, padX, curY);
+
+            if (state.options.headerTitle.trim()) {
+                ctx.font = '600 13px "Noto Sans JP", "Inter", sans-serif';
+                ctx.fillStyle = '#334155';
+                ctx.fillText(state.options.headerTitle.trim(), padX, curY + 24);
+            }
+
+            const now = new Date();
+            ctx.font = '11px "Noto Sans JP", "Inter", sans-serif';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'right';
+            ctx.fillText(`出力日: ${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`, totalW - padX, curY + 4);
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(padX, curY + titleH - 8);
+            ctx.lineTo(totalW - padX, curY + titleH - 8);
+            ctx.stroke();
+            curY += titleH;
+
+            // 共通テーブルヘッダー描画関数
+            const drawTableHeader = (yTop, leftTitle) => {
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(padX, yTop, leftW, theadH);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(padX, yTop, leftW, theadH);
+                drawClippedText(leftTitle, padX + 10, yTop + theadH / 2, leftW - 20, 'bold 12px "Noto Sans JP", sans-serif', '#334155');
+
+                // 月グループ
+                const months = [];
+                dates.forEach(d => {
+                    const last = months[months.length - 1];
+                    if (last && last.month === d.month) last.count++;
+                    else months.push({ month: d.month, count: 1 });
+                });
+                let mx = padX + leftW;
+                months.forEach(m => {
+                    const mw = m.count * dayW;
+                    ctx.fillStyle = '#f1f5f9';
+                    ctx.fillRect(mx, yTop, mw, 18);
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.strokeRect(mx, yTop, mw, 18);
+                    drawClippedText(`${m.month}月`, mx + mw / 2, yTop + 9, mw - 4, 'bold 11px "Noto Sans JP", sans-serif', '#334155', 'center');
+                    mx += mw;
+                });
+
+                // 日付＆曜日
+                dates.forEach((d, i) => {
+                    const x = padX + leftW + i * dayW;
+                    const isConflict = (examCountByDate[d.iso] || 0) >= 2;
+                    const isKyote = isKyoteDate(d.iso);
+
+                    if (isConflict) {
+                        ctx.fillStyle = bw ? '#d1d5db' : '#ffe4e6';
+                    } else if (isKyote) {
+                        ctx.fillStyle = bw ? '#d1d5db' : '#d9f2c7';
+                    } else if (showWeekend && d.isSunOrHol) {
+                        ctx.fillStyle = bw ? '#f3f4f6' : '#fff1f2';
+                    } else if (showWeekend && d.isSat) {
+                        ctx.fillStyle = bw ? '#f3f4f6' : '#eff6ff';
+                    } else {
+                        ctx.fillStyle = '#ffffff';
+                    }
+                    ctx.fillRect(x, yTop + 18, dayW, 26);
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.strokeRect(x, yTop + 18, dayW, 26);
+
+                    if (isConflict) {
+                        ctx.fillStyle = bw ? '#111827' : '#e11d48';
+                        ctx.beginPath();
+                        ctx.arc(x + dayW / 2, yTop + 24, 5.5, 0, Math.PI * 2);
+                        ctx.fill();
+                        drawClippedText('重', x + dayW / 2, yTop + 24.5, 11, 'bold 7px "Noto Sans JP", sans-serif', '#ffffff', 'center');
+                    } else if (isKyote) {
+                        ctx.fillStyle = bw ? '#111827' : '#059669';
+                        ctx.fillRect(x + 2, yTop + 19.5, dayW - 4, 10);
+                        drawClippedText('共テ', x + dayW / 2, yTop + 24.5, dayW - 4, 'bold 7.5px "Noto Sans JP", sans-serif', '#ffffff', 'center');
+                    }
+
+                    const dayColor = isConflict ? (bw ? '#111827' : '#9f1239')
+                        : isKyote ? (bw ? '#111827' : '#166534')
+                        : (showWeekend && d.isSunOrHol) ? (bw ? '#111827' : '#e11d48')
+                        : (showWeekend && d.isSat) ? (bw ? '#111827' : '#2563eb') : '#334155';
+                    drawClippedText(String(d.day), x + dayW / 2, yTop + 37, dayW - 2, 'bold 10.5px "Inter", sans-serif', dayColor, 'center');
+
+                    if (showWeekday) {
+                        ctx.fillStyle = isKyote ? (bw ? '#d1d5db' : '#d9f2c7') : (showWeekend && d.isSunOrHol) ? (bw ? '#f3f4f6' : '#fff1f2') : (showWeekend && d.isSat) ? (bw ? '#f3f4f6' : '#eff6ff') : '#f8fafc';
+                        ctx.fillRect(x, yTop + 44, dayW, 18);
+                        ctx.strokeStyle = '#cbd5e1';
+                        ctx.strokeRect(x, yTop + 44, dayW, 18);
+                        drawClippedText(d.dowLabel, x + dayW / 2, yTop + 53, dayW - 2, '10px "Noto Sans JP", sans-serif', dayColor, 'center');
+                    }
+                });
+            };
+
+            // 2. ① スケジュール表セクション
+            drawClippedText('① スケジュール表（ガントチャート）', padX, curY + 12, 300, 'bold 13px "Noto Sans JP", sans-serif', '#0f172a');
+            if (showLegend) {
+                drawClippedText('▽出願  □受験  ○発表  ●共テ発表  △手続  ──→手続期間', totalW - padX, curY + 12, 420, '11px "Noto Sans JP", sans-serif', '#475569', 'right');
+            }
+            curY += secHeaderH;
+
+            drawTableHeader(curY, '志望校');
+            curY += theadH;
+
+            if (state.schools.length === 0) {
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.strokeRect(padX, curY, tableW, schedRowH);
+                drawClippedText('志望校が未登録です', padX + 16, curY + schedRowH / 2, 200, '12px "Noto Sans JP", sans-serif', '#94a3b8');
+                curY += schedRowH;
+            } else {
+                state.schools.forEach((s, idx) => {
+                    const y = curY + idx * schedRowH;
+                    const lvl = LEVEL_INFO[s.level] || LEVEL_INFO.other;
+                    const numLabel = toCircledNumber(idx + 1);
+
+                    // 左見出し
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(padX, y, leftW, schedRowH);
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.strokeRect(padX, y, leftW, schedRowH);
+                    drawClippedText(`${numLabel} ${s.univ} ${s.faculty || ''}`.trim(), padX + 8, y + 13, leftW - 16, 'bold 11px "Noto Sans JP", sans-serif', '#0f172a');
+                    drawClippedText(`${lvl.symbol} ${s.method || ''}${showSchoolDev ? ' 偏' + s.deviation : ''}`.trim(), padX + 8, y + 27, leftW - 16, '10px "Noto Sans JP", sans-serif', bw ? '#374151' : lvl.hex);
+
+                    const hasAppToExam = showLineAppToExam && s.applicationDate && s.examDate && s.applicationDate < s.examDate;
+                    const hasExamToRes = showLineExamToResult && s.examDate && s.resultDate && s.examDate < s.resultDate;
+                    const hasResToProc = showLineResultToProc && s.resultDate && s.procedureDate && s.resultDate < s.procedureDate;
+
+                    dates.forEach((d, di) => {
+                        const x = padX + leftW + di * dayW;
+                        const isExamConflict = s.examDate === d.iso && (examCountByDate[d.iso] || 0) >= 2;
+                        const isKyote = isKyoteDate(d.iso);
+
+                        if (isExamConflict) {
+                            ctx.fillStyle = bw ? '#e5e7eb' : '#ffe4e6';
+                            ctx.fillRect(x, y, dayW, schedRowH);
+                        } else if (isKyote) {
+                            if (bw) drawHatching(x, y, dayW, schedRowH);
+                            else { ctx.fillStyle = '#e6f7d9'; ctx.fillRect(x, y, dayW, schedRowH); }
+                        } else if (showWeekend && d.isSunOrHol) {
+                            ctx.fillStyle = bw ? '#fafafa' : '#fff7f8';
+                            ctx.fillRect(x, y, dayW, schedRowH);
+                        } else if (showWeekend && d.isSat) {
+                            ctx.fillStyle = bw ? '#fafafa' : '#f8fbff';
+                            ctx.fillRect(x, y, dayW, schedRowH);
+                        }
+
+                        ctx.strokeStyle = '#cbd5e1';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x, y, dayW, schedRowH);
+
+                        if (isExamConflict) {
+                            ctx.strokeStyle = bw ? '#111827' : '#f43f5e';
+                            ctx.lineWidth = 2;
+                            ctx.strokeRect(x + 1, y + 1, dayW - 2, schedRowH - 2);
+                        }
+
+                        const cy = y + schedRowH / 2;
+                        // 出願→受験 矢印線
+                        if (hasAppToExam) {
+                            ctx.save();
+                            ctx.strokeStyle = bw ? '#4b5563' : '#f97316';
+                            ctx.fillStyle = bw ? '#4b5563' : '#f97316';
+                            ctx.lineWidth = 1.5;
+                            if (d.iso === s.applicationDate) {
+                                ctx.beginPath(); ctx.moveTo(x + dayW / 2, cy); ctx.lineTo(x + dayW, cy); ctx.stroke();
+                            } else if (d.iso === s.examDate) {
+                                ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + dayW / 2 - 6, cy); ctx.stroke();
+                                ctx.beginPath();
+                                ctx.moveTo(x + dayW / 2 - 6, cy);
+                                ctx.lineTo(x + dayW / 2 - 11, cy - 3.5);
+                                ctx.lineTo(x + dayW / 2 - 11, cy + 3.5);
+                                ctx.closePath();
+                                ctx.fill();
+                            } else if (d.iso > s.applicationDate && d.iso < s.examDate) {
+                                ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + dayW, cy); ctx.stroke();
+                            }
+                            ctx.restore();
+                        }
+
+                        // 受験→発表 点線
+                        if (hasExamToRes) {
+                            ctx.save();
+                            ctx.strokeStyle = bw ? '#374151' : '#64748b';
+                            ctx.lineWidth = 1.5;
+                            ctx.setLineDash([3, 3]);
+                            if (d.iso === s.examDate) {
+                                ctx.beginPath(); ctx.moveTo(x + dayW / 2, cy); ctx.lineTo(x + dayW, cy); ctx.stroke();
+                            } else if (d.iso === s.resultDate) {
+                                ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + dayW / 2, cy); ctx.stroke();
+                            } else if (d.iso > s.examDate && d.iso < s.resultDate) {
+                                ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + dayW, cy); ctx.stroke();
+                            }
+                            ctx.restore();
+                        }
+
+                        // 発表→手続 実線＋矢印
+                        if (hasResToProc) {
+                            ctx.save();
+                            ctx.strokeStyle = bw ? '#111827' : '#2563eb';
+                            ctx.fillStyle = bw ? '#111827' : '#2563eb';
+                            ctx.lineWidth = bw ? 2.5 : 2;
+                            if (d.iso === s.resultDate) {
+                                ctx.beginPath(); ctx.moveTo(x + dayW / 2, cy); ctx.lineTo(x + dayW, cy); ctx.stroke();
+                            } else if (d.iso === s.procedureDate) {
+                                ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + dayW / 2 - 5, cy); ctx.stroke();
+                                ctx.beginPath();
+                                ctx.moveTo(x + dayW / 2 - 5, cy);
+                                ctx.lineTo(x + dayW / 2 - 10, cy - 3.5);
+                                ctx.lineTo(x + dayW / 2 - 10, cy + 3.5);
+                                ctx.closePath();
+                                ctx.fill();
+                            } else if (d.iso > s.resultDate && d.iso < s.procedureDate) {
+                                ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + dayW, cy); ctx.stroke();
+                            }
+                            ctx.restore();
+                        }
+
+                        // 記号描画（同日に複数ある場合は並べて描画）
+                        const syms = [];
+                        if (s.applicationDate === d.iso) syms.push({ ch: '▽', col: bw ? '#111827' : '#f97316', bg: null });
+                        if (s.examDate === d.iso) syms.push({ ch: '□', col: isExamConflict ? '#ffffff' : (bw ? '#111827' : '#e11d48'), bg: isExamConflict ? (bw ? '#111827' : '#e11d48') : '#ffffff' });
+                        if (s.resultDate === d.iso) syms.push({ ch: s.isKyoteResult ? '●' : '○', col: bw ? '#111827' : (s.isKyoteResult ? '#312e81' : '#2563eb'), bg: '#ffffff' });
+                        if (s.procedureDate === d.iso) syms.push({ ch: '△', col: bw ? '#111827' : '#059669', bg: '#ffffff' });
+
+                        if (syms.length === 1) {
+                            const sym = syms[0];
+                            if (sym.bg) {
+                                ctx.fillStyle = sym.bg;
+                                ctx.fillRect(x + dayW / 2 - 7, cy - 7, 14, 14);
+                            }
+                            drawClippedText(sym.ch, x + dayW / 2, cy + 0.5, dayW, 'bold 13px "Noto Sans JP", sans-serif', sym.col, 'center');
+                        } else if (syms.length > 1) {
+                            const step = dayW / (syms.length + 1);
+                            syms.forEach((sym, si) => {
+                                const sx = x + step * (si + 1);
+                                if (sym.bg) {
+                                    ctx.fillStyle = sym.bg;
+                                    ctx.fillRect(sx - 5.5, cy - 5.5, 11, 11);
+                                }
+                                drawClippedText(sym.ch, sx, cy + 0.5, 12, 'bold 10.5px "Noto Sans JP", sans-serif', sym.col, 'center');
+                            });
+                        }
+                    });
+                });
+                curY += schedBodyH;
+            }
+
+            curY += gapBetween;
+
+            // 3. ② 志望校ランク表セクション
+            drawClippedText('② 志望校ランク表（受験日 × 偏差値）', padX, curY + 12, 300, 'bold 13px "Noto Sans JP", sans-serif', '#0f172a');
+            if (showLegend) {
+                drawClippedText('☆挑戦  ◎実力相応  △押さえ  ○その他', totalW - padX, curY + 12, 320, '11px "Noto Sans JP", sans-serif', '#475569', 'right');
+            }
+            curY += secHeaderH;
+
+            drawTableHeader(curY, '偏差値');
+            curY += theadH;
+
+            const plotMap = {};
+            state.schools.forEach((s, idx) => {
+                if (!s.examDate || !devRows.includes(s.deviation)) return;
+                const key = `${s.deviation}_${s.examDate}`;
+                if (!plotMap[key]) plotMap[key] = [];
+                plotMap[key].push({ school: s, num: idx + 1 });
+            });
+
+            devRows.forEach((dev, rIdx) => {
+                const y = curY + rIdx * rankRowH;
+                const isMajor = Number(dev) % 5 === 0;
+
+                ctx.fillStyle = isMajor ? '#f8fafc' : '#ffffff';
+                ctx.fillRect(padX, y, leftW, rankRowH);
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.strokeRect(padX, y, leftW, rankRowH);
+                drawClippedText(dev, padX + leftW - 10, y + rankRowH / 2, leftW - 20, `${isMajor ? 'bold ' : ''}11px "Inter", sans-serif`, isMajor ? '#1e293b' : '#64748b', 'right');
+
+                dates.forEach((d, di) => {
+                    const x = padX + leftW + di * dayW;
+                    const isDateConflict = showRankConflict && (examCountByDate[d.iso] || 0) >= 2;
+                    const items = plotMap[`${dev}_${d.iso}`] || [];
+                    const isCellConflict = isDateConflict && items.length > 0;
+                    const isKyote = isKyoteDate(d.iso);
+
+                    if (isCellConflict) {
+                        ctx.fillStyle = bw ? '#e5e7eb' : '#ffe4e6';
+                        ctx.fillRect(x, y, dayW, rankRowH);
+                    } else if (isDateConflict) {
+                        ctx.fillStyle = bw ? '#f3f4f6' : '#fff1f2';
+                        ctx.fillRect(x, y, dayW, rankRowH);
+                    } else if (isKyote) {
+                        if (bw) drawHatching(x, y, dayW, rankRowH);
+                        else { ctx.fillStyle = '#e6f7d9'; ctx.fillRect(x, y, dayW, rankRowH); }
+                    } else if (showWeekend && d.isSunOrHol) {
+                        ctx.fillStyle = bw ? '#fafafa' : '#fff7f8';
+                        ctx.fillRect(x, y, dayW, rankRowH);
+                    } else if (showWeekend && d.isSat) {
+                        ctx.fillStyle = bw ? '#fafafa' : '#f8fbff';
+                        ctx.fillRect(x, y, dayW, rankRowH);
+                    }
+
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x, y, dayW, rankRowH);
+
+                    if (isCellConflict) {
+                        ctx.strokeStyle = bw ? '#111827' : '#f43f5e';
+                        ctx.lineWidth = 1.8;
+                        ctx.strokeRect(x + 1, y + 1, dayW - 2, rankRowH - 2);
+                    }
+
+                    if (items.length > 0) {
+                        const first = items[0];
+                        const lvl = LEVEL_INFO[first.school.level] || LEVEL_INFO.other;
+                        const label = `${lvl.symbol}${toCircledNumber(first.num)}${items.length > 1 ? '+' : ''}`;
+                        if (isCellConflict) {
+                            ctx.fillStyle = bw ? '#111827' : '#e11d48';
+                            ctx.fillRect(x + 2, y + 3, dayW - 4, rankRowH - 6);
+                            drawClippedText(label, x + dayW / 2, y + rankRowH / 2 + 0.5, dayW - 2, 'bold 9.5px "Noto Sans JP", sans-serif', '#ffffff', 'center');
+                        } else {
+                            drawClippedText(label, x + dayW / 2, y + rankRowH / 2 + 0.5, dayW - 2, 'bold 9.5px "Noto Sans JP", sans-serif', bw ? '#111827' : lvl.hex, 'center');
+                        }
+                    }
+                });
+            });
+
+            return canvas;
+        }
+
+        /**
+         * 高解像度PNG画像出力
+         */
+        function generatePlanCanvasPng() {
+            return buildPlanCanvas().toDataURL('image/png');
+        }
+
+        function openPngExportModal() {
+            try {
+                const dataUrl = generatePlanCanvasPng();
+                const img = document.getElementById('pngPreviewImg');
+                const dl = document.getElementById('pngDownloadLink');
+                img.src = dataUrl;
+                dl.href = dataUrl;
+                dl.download = `juken_plan_${state.options.targetYear}.png`;
+
+                const periodText = document.querySelector(`#periodSelect option[value="${state.period}"]`).textContent;
+                document.getElementById('pngMetaInfo').textContent =
+                    `${state.options.targetYear}年度 ／ ${periodText} ／ ${state.options.bwMode ? '白黒最適化ON' : 'カラー'}`;
+
+                const modal = document.getElementById('pngModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } catch (e) {
+                console.error('PNG export error:', e);
+                showToast('画像の生成に失敗しました', 'error');
+            }
+        }
+
+        function closePngModal() {
+            const modal = document.getElementById('pngModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        /**
+         * 純JavaScriptによるA4横向きPDF 1.4バイナリ直接生成（外部ライブラリ不要）
+         */
+        function buildPdf14FromJpeg(jpegBytes, imgW, imgH) {
+            const pageW = 841.89; // A4横 幅(pt)
+            const pageH = 595.28; // A4横 高さ(pt)
+            const margin = 16.0;
+            const maxW = pageW - margin * 2;
+            const maxH = pageH - margin * 2;
+
+            const scale = Math.min(maxW / imgW, maxH / imgH);
+            const drawW = imgW * scale;
+            const drawH = imgH * scale;
+            const offsetX = (pageW - drawW) / 2;
+            // 高さに余裕があるときは見やすいよう上寄せ（中央との差が小さければ中央配置）
+            const offsetY = (maxH - drawH) > 60
+                ? (pageH - margin - drawH)
+                : ((pageH - drawH) / 2);
+
+            const encoder = new TextEncoder();
+            const chunks = [];
+            let byteOffset = 0;
+
+            const pushAscii = (str) => {
+                const bytes = encoder.encode(str);
+                chunks.push(bytes);
+                byteOffset += bytes.length;
+            };
+            const pushBytes = (bytes) => {
+                chunks.push(bytes);
+                byteOffset += bytes.length;
+            };
+
+            const contentStream = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${offsetX.toFixed(2)} ${offsetY.toFixed(2)} cm\n/Im0 Do\nQ\n`;
+            const contentBytes = encoder.encode(contentStream);
+
+            // PDFヘッダ＋バイナリマーカー
+            pushAscii('%PDF-1.4\n');
+            pushBytes(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+
+            const offsets = [0]; // index 0 は未使用（obj 1〜5）
+
+            // Obj 1: Catalog
+            offsets.push(byteOffset);
+            pushAscii('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+            // Obj 2: Pages
+            offsets.push(byteOffset);
+            pushAscii('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+            // Obj 3: Page (A4 Landscape)
+            offsets.push(byteOffset);
+            pushAscii(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+
+            // Obj 4: Image XObject (JPEG / DCTDecode)
+            offsets.push(byteOffset);
+            pushAscii(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`);
+            pushBytes(jpegBytes);
+            pushAscii('\nendstream\nendobj\n');
+
+            // Obj 5: Content Stream
+            offsets.push(byteOffset);
+            pushAscii(`5 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n`);
+            pushBytes(contentBytes);
+            pushAscii('endstream\nendobj\n');
+
+            // Cross-reference table
+            const xrefStart = byteOffset;
+            pushAscii(`xref\n0 ${offsets.length}\n`);
+            pushAscii('0000000000 65535 f \n');
+            for (let i = 1; i < offsets.length; i++) {
+                pushAscii(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+            }
+
+            // Trailer
+            pushAscii(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`);
+
+            // 全チャンクを1つのUint8Arrayへ結合
+            const result = new Uint8Array(byteOffset);
+            let pos = 0;
+            for (const c of chunks) {
+                result.set(c, pos);
+                pos += c.length;
+            }
+            return result;
+        }
+
+        function downloadPlanPdf() {
+            try {
+                const canvas = buildPlanCanvas();
+                const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+                const base64 = jpegDataUrl.split(',')[1];
+                const binStr = atob(base64);
+                const jpegBytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) {
+                    jpegBytes[i] = binStr.charCodeAt(i);
+                }
+
+                const pdfBytes = buildPdf14FromJpeg(jpegBytes, canvas.width, canvas.height);
+                const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+
+                if (lastPdfObjectUrl) {
+                    URL.revokeObjectURL(lastPdfObjectUrl);
+                }
+                lastPdfObjectUrl = URL.createObjectURL(blob);
+
+                const fileName = `juken_plan_${state.options.targetYear}.pdf`;
+
+                // 補助リンク（iOS/iPadOSやiframe制限時の確実な開封・再DL用）を更新
+                const readyBox = document.getElementById('pdfReadyBox');
+                const openLink = document.getElementById('pdfOpenTabLink');
+                const redlLink = document.getElementById('pdfRedownloadLink');
+                const nameLabel = document.getElementById('pdfReadyFileName');
+                if (readyBox && openLink && redlLink) {
+                    openLink.href = lastPdfObjectUrl;
+                    redlLink.href = lastPdfObjectUrl;
+                    redlLink.download = fileName;
+                    if (nameLabel) nameLabel.textContent = fileName;
+                    readyBox.classList.remove('hidden');
+                }
+
+                // 即時ダウンロードを実行
+                const a = document.createElement('a');
+                a.href = lastPdfObjectUrl;
+                a.download = fileName;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+
+                showToast('A4横向きPDFをダウンロードしました');
+            } catch (e) {
+                console.error('PDF export error:', e);
+                showToast('PDFの作成に失敗しました', 'error');
+            }
+        }
+
+        /**
+         * ブラウザの印刷ダイアログ呼び出し（クリック同期実行）
+         */
+        function triggerBrowserPrint() {
+            closeOptionsModal();
+            let isInIframe = false;
+            try {
+                isInIframe = window.self !== window.top;
+            } catch (e) {
+                isInIframe = true;
+            }
+            try {
+                window.print();
+                if (isInIframe) {
+                    showToast('印刷画面が開かない場合は「PDFを直接ダウンロード」をお使いください');
+                }
+            } catch (e) {
+                showToast('この環境では直接印刷できません。「PDFを直接ダウンロード」をお使いください', 'error');
+            }
+        }
+
+        /**
+         * 削除・サンプル読込・全消去・確認ダイアログ
+         */
+        function confirmDeleteSchool(id, name) {
+            confirmAction(
+                '志望校を削除しますか？',
+                `「${name}」のデータを削除します。`,
+                () => {
+                    state.schools = state.schools.filter(s => s.id !== id);
+                    saveAll();
+                    renderAll();
+                    showToast('志望校を削除しました');
+                }
+            );
+        }
+
+        function reloadSampleData() {
+            const y = state.options.targetYear;
+            state.schools = buildSampleSchools(y);
+            state.kyote = getKyoteWeekend(y);
+            saveAll();
+            renderAll();
+            showToast('サンプルデータと共通テスト日程を読み込みました');
+        }
+
+        function clearAllData() {
+            state.schools = [];
+            state.kyote = { day1: '', day2: '' };
+            saveAll();
+            renderAll();
+            showToast('すべてのデータを消去しました');
+        }
+
+        function confirmAction(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            pendingConfirmCallback = onConfirm;
+            document.getElementById('confirmOkBtn').onclick = () => {
+                if (pendingConfirmCallback) pendingConfirmCallback();
+                closeConfirmModal();
+            };
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            pendingConfirmCallback = null;
+        }
+
+        /**
+         * ツールチップ & トースト
+         */
+        function showTooltip(event, title, desc) {
+            const tip = document.getElementById('customTooltip');
+            tip.innerHTML = `<div class="font-bold text-white mb-0.5">${escapeHtml(title)}</div><div class="text-slate-300 text-[11px]">${escapeHtml(desc)}</div>`;
+            tip.classList.remove('hidden');
+
+            const rect = event.currentTarget.getBoundingClientRect();
+            const tipRect = tip.getBoundingClientRect();
+            let top = rect.top - tipRect.height - 8;
+            if (top < 8) top = rect.bottom + 8;
+            let left = rect.left + (rect.width / 2) - (tipRect.width / 2);
+            if (left < 8) left = 8;
+            if (left + tipRect.width > window.innerWidth - 8) left = window.innerWidth - tipRect.width - 8;
+
+            tip.style.top = `${top}px`;
+            tip.style.left = `${left}px`;
+        }
+
+        function hideTooltip() {
+            document.getElementById('customTooltip').classList.add('hidden');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `${type === 'error' ? 'bg-rose-600' : 'bg-slate-800'} text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg animate-toast pointer-events-auto`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s';
+                setTimeout(() => toast.remove(), 250);
+            }, 2200);
+        }
+
+        /**
+         * ユーティリティ
+         */
+        function toCircledNumber(num) {
+            const circled = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫','⑬','⑭','⑮','⑯','⑰','⑱','⑲','⑳'];
+            return circled[num - 1] || `(${num})`;
+        }
+
+        function parseDate(isoStr) {
+            const [y, m, d] = isoStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function formatDateISO(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        function escapeAttr(str) {
+            return escapeHtml(str).replace(/'/g, '&#39;');
+        }
+    </script>
+</body>
+</html>
